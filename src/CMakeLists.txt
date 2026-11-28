@@ -19,10 +19,18 @@ set (SOURCES
     FSSW.cpp
     urqmd_output.cpp
     urqmd_transport.cpp
+    smash_transport.cpp
     spin_polarization.cpp
     Histogram.cpp
     Spectators.cpp
 )
+
+function(enable_smash target)
+    target_compile_definitions(${target} PRIVATE ISS_WITH_SMASH)
+    target_compile_features(${target} PRIVATE cxx_std_17)
+    target_link_libraries(${target} SMASH::smash Threads::Threads)
+    set_property(TARGET ${target} PROPERTY INSTALL_RPATH_USE_LINK_PATH TRUE)
+endfunction()
 
 add_library(${lib_name} SHARED ${SOURCES})
 if (APPLE)
@@ -32,6 +40,9 @@ target_link_libraries (${lib_name} ${LIBS} ${ZLIB_LIBRARIES})
 if (ISS_ENABLE_URQMD)
     target_compile_definitions(${lib_name} PRIVATE ISS_WITH_URQMD)
     target_link_libraries(${lib_name} iss_urqmd_fortran Threads::Threads)
+endif ()
+if (ISS_ENABLE_SMASH)
+    enable_smash(${lib_name})
 endif ()
 
 if (link_with_lib)
@@ -43,6 +54,9 @@ else (link_with_lib)
     if (ISS_ENABLE_URQMD)
         target_compile_definitions(${exe_name} PRIVATE ISS_WITH_URQMD)
         target_link_libraries(${exe_name} iss_urqmd_fortran Threads::Threads)
+    endif ()
+    if (ISS_ENABLE_SMASH)
+        enable_smash(${exe_name})
     endif ()
 endif (link_with_lib)
 
@@ -63,6 +77,17 @@ if (unittest)
             ARCHIVE DESTINATION lib/static)
 endif (unittest)
 
+if (ISS_ENABLE_SMASH OR ISS_ENABLE_URQMD)
+    find_program(ISS_PYTHON_EXECUTABLE python3)
+endif ()
+
+if (ISS_ENABLE_SMASH AND ISS_PYTHON_EXECUTABLE)
+    add_test(NAME smash_in_memory_cli
+             COMMAND "${ISS_PYTHON_EXECUTABLE}"
+                     "${PROJECT_SOURCE_DIR}/tests/TestSMASHTransport.py"
+                     $<TARGET_FILE:${exe_name}>)
+endif ()
+
 if (ISS_ENABLE_URQMD)
     add_executable(test_urqmd_transport ../tests/TestUrQMDTransport.cpp)
     target_include_directories(test_urqmd_transport PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -73,7 +98,6 @@ if (ISS_ENABLE_URQMD)
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/urqmd-test")
     set_tests_properties(urqmd_transport PROPERTIES ENVIRONMENT "URQMD_TAB=tables.dat")
 
-    find_program(ISS_PYTHON_EXECUTABLE python3)
     if (ISS_PYTHON_EXECUTABLE)
         add_test(NAME urqmd_in_memory_cli
                  COMMAND "${ISS_PYTHON_EXECUTABLE}"

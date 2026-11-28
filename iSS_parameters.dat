@@ -39,6 +39,9 @@ run_urqmd_in_memory = 0      # pass events to the linked UrQMD cascade (ISS_ENAB
 urqmd_duration = 8000        # cascade duration in fm/c
 urqmd_max_step = 8000        # maximum cascade timestep in fm/c
 urqmd_seed = -1              # inherit the resolved iSS seed, or set a positive override
+run_smash_in_memory = 0      # pass events to linked SMASH (ISS_ENABLE_SMASH build, afterburner_type = 2)
+smash_end_time = 8000        # absolute cascade end time in the sampling frame, in fm/c
+smash_seed = -1              # inherit the resolved iSS seed, or set a positive override
 use_OSCAR_format = 0         # output results in OSCAR format
 use_OSCAR2013 = 0            # output results in OSCAR 2013 format (need use_OSCAR_format == 1)
 use_gzip_format = 0          # output results in gzip format (only works with

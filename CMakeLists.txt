@@ -20,7 +20,7 @@ if ( ZIB_FOUND )
     include_directories( ${ZLIB_INCLUDE_DIRS} )
 endif ( ZIB_FOUND)
 
-set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${GSL_CXX_FLAGS} -g -O3 -std=c++11")
+set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${GSL_CXX_FLAGS} -g -O3")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -W -Wall -Wextra -Wmissing-declarations -Wpointer-arith -Wshadow -Wuninitialized -Winit-self -Wundef -Wcast-align -Wformat=2 -Wold-style-cast -Werror=switch")
 if (NOT "${CMAKE_CXX_COMPILER_ID}" STREQUAL "AppleClang")
     find_package(OpenMP)
@@ -34,9 +34,24 @@ endif()
 option (link_with_lib "Link executable with the libarary" ON)
 option (unittest "Build Unit tests" OFF)
 option (ISS_ENABLE_URQMD "Build the UrQMD in-memory transport interface" OFF)
+option (ISS_ENABLE_SMASH "Build the SMASH in-memory transport interface" OFF)
 
 if (ISS_ENABLE_URQMD)
     include(cmake/UrQMD.cmake)
+    enable_testing()
+endif ()
+
+if (ISS_ENABLE_SMASH)
+    if (CMAKE_VERSION VERSION_LESS 3.28)
+        message(FATAL_ERROR "ISS_ENABLE_SMASH requires CMake 3.28 or newer")
+    endif ()
+    block()
+        # The SMASH 3.4.2 FindEigen3 module reports cached Eigen 3.x using
+        # EIGEN3_FOUND. Prefer Eigen's config package for repeat configuration.
+        set(CMAKE_FIND_PACKAGE_PREFER_CONFIG TRUE)
+        find_package(SMASH 3.4.2 EXACT CONFIG REQUIRED COMPONENTS Core)
+    endblock()
+    find_package(Threads REQUIRED)
     enable_testing()
 endif ()
 

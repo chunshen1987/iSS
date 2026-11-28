@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <functional>
 
 #include "data_struct.h"
 #include "ParameterReader.h"
@@ -13,8 +14,6 @@
 #include "pretty_ostream.h"
 #include "FSSW.h"
 #include "spin_polarization.h"
-
-class UrqmdTransport;
 
 class iSS {
  private:
@@ -46,7 +45,10 @@ class iSS {
     pretty_ostream messager;
 
     bool has_samples_for_checks();
-    void stream_urqmd_events(UrqmdTransport &transport);
+    void stream_transport_events(
+        const char *name,
+        const std::function<std::vector<iSS_Hadron>(const std::vector<iSS_Hadron> &)> &evolve,
+        const long long *collision_attempts);
     struct SampleChecks;
     void write_sample_reconstruction(const SampleChecks &checks);
 

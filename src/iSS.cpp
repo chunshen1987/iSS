@@ -12,6 +12,7 @@
 #include "data_struct.h"
 #include "Histogram.h"
 #include "sample_output.h"
+#include "smash_transport.h"
 #include "urqmd_transport.h"
 
 using iSS_data::Vec4;
@@ -97,15 +98,23 @@ void iSS::clear() {
 
 int iSS::shell() {
     const double sampling_mode = paraRdr_ptr->getVal("MC_sampling");
-    if (paraRdr_ptr->getVal("run_urqmd_in_memory", 0) != 0) {
-        if (!UrqmdTransport::available()) {
-            messager.error("In-memory UrQMD requires a build with ISS_ENABLE_URQMD=ON");
-            return 1;
-        }
-        if (sampling_mode == 0) {
-            messager.error("In-memory UrQMD requires MC_sampling = 1 through 4");
-            return 1;
-        }
+    const bool run_urqmd = paraRdr_ptr->getVal("run_urqmd_in_memory", 0) != 0;
+    const bool run_smash = paraRdr_ptr->getVal("run_smash_in_memory", 0) != 0;
+    if (run_urqmd && run_smash) {
+        messager.error("Choose at most one in-memory transport backend");
+        return 1;
+    }
+    if (run_urqmd && !UrqmdTransport::available()) {
+        messager.error("In-memory UrQMD requires a build with ISS_ENABLE_URQMD=ON");
+        return 1;
+    }
+    if (run_smash && !SmashTransport::available()) {
+        messager.error("In-memory SMASH requires a build with ISS_ENABLE_SMASH=ON");
+        return 1;
+    }
+    if ((run_urqmd || run_smash) && sampling_mode == 0) {
+        messager.error("In-memory transport requires MC_sampling = 1 through 4");
+        return 1;
     }
     if (sampling_mode != 4 && paraRdr_ptr->exist("perform_checks")
             && paraRdr_ptr->getVal("perform_checks") == 1) {
@@ -230,32 +239,47 @@ void iSS::set_random_seed(int randomSeed_in) {
 
 int iSS::generate_samples() {
     transported_events_.clear();
-    std::unique_ptr<UrqmdTransport> transport;
-    if (paraRdr_ptr->getVal("run_urqmd_in_memory", 0) != 0) {
+    const bool run_urqmd = paraRdr_ptr->getVal("run_urqmd_in_memory", 0) != 0;
+    const bool run_smash = paraRdr_ptr->getVal("run_smash_in_memory", 0) != 0;
+    if (run_urqmd && run_smash) {
+        messager.error("Choose at most one in-memory transport backend");
+        return 1;
+    }
+    const char *transport_name = run_smash ? "SMASH" : "UrQMD";
+    std::unique_ptr<UrqmdTransport> urqmd;
+    std::unique_ptr<SmashTransport> smash;
+    if (run_urqmd || run_smash) {
         const double sampling_mode = paraRdr_ptr->getVal("MC_sampling");
-        const double seed_override = paraRdr_ptr->exist("urqmd_seed")
-            ? paraRdr_ptr->getVal("urqmd_seed") : -1;
+        const char *seed_key = run_smash ? "smash_seed" : "urqmd_seed";
+        const double seed_override = paraRdr_ptr->getVal(seed_key, -1);
         const double seed = seed_override == -1 ? ran_gen_ptr_->get_seed() : seed_override;
         try {
             if (!(sampling_mode >= 1 && sampling_mode <= 4)
                 || sampling_mode != std::floor(sampling_mode)) {
-                throw std::invalid_argument("in-memory UrQMD requires MC_sampling = 1 through 4");
+                throw std::invalid_argument("In-memory transport requires MC_sampling = 1 through 4");
             }
-            if (afterburner_type_ != AfterburnerType::UrQMD) {
-                throw std::invalid_argument("in-memory UrQMD requires afterburner_type = 1");
+            const auto required_type = run_smash ? AfterburnerType::SMASH : AfterburnerType::UrQMD;
+            if (afterburner_type_ != required_type) {
+                throw std::invalid_argument(run_smash
+                    ? "In-memory SMASH requires afterburner_type = 2"
+                    : "In-memory UrQMD requires afterburner_type = 1");
             }
             if (!(seed >= 1 && seed <= std::numeric_limits<int>::max())
                 || seed != std::floor(seed)) {
                 throw std::invalid_argument(
-                    "UrQMD requires a positive integer seed from randomSeed or urqmd_seed");
+                    std::string(transport_name) + " requires a positive integer seed from randomSeed or " + seed_key);
             }
             const int transport_seed = static_cast<int>(seed);
-            transport.reset(new UrqmdTransport(
-                paraRdr_ptr->getVal("urqmd_duration", 8000.),
-                paraRdr_ptr->getVal("urqmd_max_step", 8000.),
-                transport_seed));
+            if (run_smash) {
+                smash.reset(new SmashTransport(
+                    paraRdr_ptr->getVal("smash_end_time", 8000.), transport_seed));
+            } else {
+                urqmd.reset(new UrqmdTransport(
+                    paraRdr_ptr->getVal("urqmd_duration", 8000.),
+                    paraRdr_ptr->getVal("urqmd_max_step", 8000.), transport_seed));
+            }
             messager << "iSS random seed = " << ran_gen_ptr_->get_seed()
-                     << ", UrQMD transport seed = " << transport_seed;
+                     << ", " << transport_name << " transport seed = " << transport_seed;
             messager.flush("info");
         } catch (const std::exception &error) {
             messager.error(error.what());
@@ -293,9 +317,16 @@ int iSS::generate_samples() {
             path_, table_path_, afterburner_type_));
     }
 
-    if (transport) {
+    if (urqmd || smash) {
         try {
-            stream_urqmd_events(*transport);
+            long long collisions = 0;
+            const auto evolve = [&](const std::vector<iSS_Hadron> &event) {
+                if (smash) return smash->evolve(event);
+                auto result = urqmd->evolve(event);
+                collisions += result.collision_attempts;
+                return std::move(result.particles);
+            };
+            stream_transport_events(transport_name, evolve, urqmd ? &collisions : nullptr);
         } catch (const std::exception &error) {
             messager.error(error.what());
             return 1;
@@ -308,8 +339,12 @@ int iSS::generate_samples() {
     return 0;
 }
 
-void iSS::stream_urqmd_events(UrqmdTransport &transport) {
-    messager.info("Running UrQMD transport in memory ...");
+void iSS::stream_transport_events(
+        const char *name,
+        const std::function<std::vector<iSS_Hadron>(const std::vector<iSS_Hadron> &)> &evolve,
+        const long long *collision_attempts) {
+    messager << "Running " << name << " transport in memory ...";
+    messager.flush("info");
     std::unique_ptr<iSS_data::GzipSampleWriter> gzip;
     std::unique_ptr<iSS_data::BinarySampleWriter> binary;
     if (paraRdr_ptr->getVal("use_gzip_format") != 0) {
@@ -321,25 +356,23 @@ void iSS::stream_urqmd_events(UrqmdTransport &transport) {
     const bool check_samples = paraRdr_ptr->getVal("perform_checks", 0) == 1
                                && paraRdr_ptr->getVal("MC_sampling") == 4;
     SampleChecks checks;
-    long long collisions = 0;
     int processed = 0;
     const auto consume = [&](std::vector<iSS_Hadron> &event, int iev, int count) {
         if (check_samples) checks.add(*this, event, true);
-        messager << "UrQMD processes event: " << iev << "/" << count;
+        messager << name << " processes event: " << iev << "/" << count;
         messager.flush("info");
-        auto final = transport.evolve(event);
-        collisions += final.collision_attempts;
+        auto final = evolve(event);
         if (gzip) {
-            gzip->write(final.particles);
+            gzip->write(final);
             gzip->flush();
         } else if (binary) {
-            binary->write(final.particles);
+            binary->write(final);
             binary->flush();
         }
         if (gzip || binary) {
-            event = std::move(final.particles);
+            event = std::move(final);
         } else {
-            transported_events_.push_back(std::move(final.particles));
+            transported_events_.push_back(std::move(final));
         }
         ++processed;
     };
@@ -354,8 +387,9 @@ void iSS::stream_urqmd_events(UrqmdTransport &transport) {
         write_sample_reconstruction(checks);
         checks.write_spectra();
     }
-    messager << "UrQMD processed " << processed << " samples with "
-             << collisions << " collision attempts.";
+    messager << name << " processed " << processed << " samples";
+    if (collision_attempts) messager << " with " << *collision_attempts << " collision attempts";
+    messager << ".";
     messager.flush("info");
 }
 

@@ -91,3 +91,39 @@ UrqmdTransport transport(20.0, 5.0, 123987);
 auto result = transport.evolve(sample);  // sample is a std::vector<iSS_Hadron>
 // result.particles contains the final event.
 ```
+
+In-memory SMASH transport
+------------------------
+
+Install SMASH 3.4.2 and its dependencies using the upstream build instructions.
+The optional iSS build uses the SMASH Core CMake package, CMake 3.28 or newer,
+and a C++17 compiler. [SMASH 3.4.2 installation guide](https://github.com/smash-transport/smash/blob/SMASH-3.4.2/INSTALL.md)
+
+```sh
+cmake -S . -B build-smash -DISS_ENABLE_SMASH=ON \
+  -DCMAKE_PREFIX_PATH=/path/to/install/smash-3.4.2
+cmake --build build-smash -j
+ctest --test-dir build-smash --output-on-failure
+```
+
+Set `afterburner_type = 2` and `run_smash_in_memory = 1`. Keep
+`run_urqmd_in_memory = 0`. Both backends can be compiled into the same iSS
+build. SMASH supports `MC_sampling = 1` through `4` and uses the same
+event streaming, binary and gzip output, and in-memory getters described
+above. iSS hands sampled resonances to SMASH for decay.
+
+`smash_end_time` is the absolute end time in the sampling frame in fm/c
+and must be later than every sampled emission time. Its default is `8000`.
+SMASH uses its default List-mode collision physics, timestepless evolution,
+and final decays. With `smash_seed = -1` the first nonempty event uses the
+resolved iSS seed. Set a positive integer to override it. Empty events
+leave the transport seed sequence intact.
+
+Set the optional environment variable `ISS_SMASH_TABULATIONS` to a
+writable directory to reuse SMASH's cross-section integral cache on later
+runs. Otherwise the integrals are calculated in memory once per process.
+Pythia's XML data must remain available at the path used to build SMASH.
+
+C++ callers can link the enabled `libiSS` and include `smash_transport.h`
+from `src`. `SmashTransport(end_time, seed).evolve(sample)` returns the
+final event as a `std::vector<iSS_Hadron>`.

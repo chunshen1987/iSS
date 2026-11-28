@@ -87,10 +87,11 @@ EmissionFunctionArray::EmissionFunctionArray(
         boost_invariant_ = true;
     }
 
-    run_urqmd_in_memory_ = paraRdr->getVal("run_urqmd_in_memory", 0) != 0;
-    use_urqmd_format_ = !run_urqmd_in_memory_
+    const bool run_smash = paraRdr->getVal("run_smash_in_memory", 0) != 0;
+    run_transport_in_memory_ = run_smash || paraRdr->getVal("run_urqmd_in_memory", 0) != 0;
+    use_urqmd_format_ = !run_transport_in_memory_
                        && paraRdr->getVal("use_UrQMD_format", 0) != 0;
-    USE_OSCAR_FORMAT         = !run_urqmd_in_memory_ && paraRdr->getVal("use_OSCAR_format");
+    USE_OSCAR_FORMAT         = !run_transport_in_memory_ && paraRdr->getVal("use_OSCAR_format");
     USE_GZIP_FORMAT          = paraRdr->getVal("use_gzip_format");
     USE_BINARY_FORMAT        = paraRdr->getVal("use_binary_format");
     INCLUDE_DELTAF           = paraRdr->getVal("include_deltaf_shear");
@@ -106,24 +107,24 @@ EmissionFunctionArray::EmissionFunctionArray(
     local_charge_conservation = paraRdr->getVal("local_charge_conservation");
     number_of_repeated_sampling = paraRdr->getVal("number_of_repeated_sampling");
 
-    flag_output_samples_into_files = run_urqmd_in_memory_ ? 0
+    flag_output_samples_into_files = run_transport_in_memory_ ? 0
         : paraRdr->getVal("output_samples_into_files");
     flag_store_samples_in_memory = paraRdr->getVal("store_samples_in_memory");
-    if (MC_sampling != 2 && !use_urqmd_format_ && !run_urqmd_in_memory_) {
+    if (MC_sampling != 2 && !use_urqmd_format_ && !run_transport_in_memory_) {
         messager << "store_samples_in_memory is only supported for "
                  << "MC_sample == 2!";
         messager.flush("warning");
         flag_store_samples_in_memory = 0;
     }
 
-    if (use_urqmd_format_ || run_urqmd_in_memory_) {
+    if (use_urqmd_format_ || run_transport_in_memory_) {
         flag_store_samples_in_memory = MC_sampling >= 1 && MC_sampling <= 3;
     }
     if (flag_store_samples_in_memory == 1) {
         Hadron_list = new vector< vector<iSS_Hadron>* >;
     }
 
-    flag_perform_decays = paraRdr->getVal("perform_decays");
+    flag_perform_decays = run_smash ? 0 : paraRdr->getVal("perform_decays");
     if (flag_perform_decays == 1) {
         decayer_ptr = new particle_decay(ran_gen_ptr, afterburner_type_,
                                          table_path_);
@@ -1316,7 +1317,7 @@ void EmissionFunctionArray::sample_using_dN_dxtdetady_smooth_pT_phi(bool single_
     samples_control_filename << path_ << "/samples_control_"
                              << particle->monval << ".dat";
     ofstream of_control;
-    if (!run_urqmd_in_memory_) {
+    if (!run_transport_in_memory_) {
         remove(samples_control_filename.str().c_str());
         of_control.open(samples_control_filename.str().c_str());
     }
@@ -1325,7 +1326,7 @@ void EmissionFunctionArray::sample_using_dN_dxtdetady_smooth_pT_phi(bool single_
     std::stringstream samples_filename;
     samples_filename << path_ << "/samples_" << particle->monval << ".dat";
     ofstream of_sample;
-    if (!run_urqmd_in_memory_) {
+    if (!run_transport_in_memory_) {
         remove(samples_filename.str().c_str());
         of_sample.open(samples_filename.str().c_str());
     }
@@ -1353,7 +1354,7 @@ void EmissionFunctionArray::sample_using_dN_dxtdetady_smooth_pT_phi(bool single_
          sampling_idx++) {
         long number_to_sample = determine_number_to_sample(
                                         dN, sampling_model, sampling_para1);
-        if (!run_urqmd_in_memory_) {
+        if (!run_transport_in_memory_) {
             // write to control file
             snprintf(line_buffer, 500, "%lu\n", number_to_sample);
             control_str_buffer << line_buffer;
@@ -1548,11 +1549,11 @@ void EmissionFunctionArray::sample_using_dN_dxtdetady_smooth_pT_phi(bool single_
             double vx = ux/gammaT;
             double vy = uy/gammaT;
 
-            if (use_urqmd_format_ || run_urqmd_in_memory_) {
+            if (use_urqmd_format_ || run_transport_in_memory_) {
                 store_sample(sampling_idx, particle->monval, mass, E,
                              px, py, p_z, t, surf->xpt, surf->ypt, z);
             }
-            if (run_urqmd_in_memory_) continue;
+            if (run_transport_in_memory_) continue;
 
             // write to sample file
             if (!USE_OSCAR_FORMAT)
@@ -1599,7 +1600,7 @@ void EmissionFunctionArray::sample_using_dN_dxtdetady_smooth_pT_phi(bool single_
     of_sample.close();
     if (AMOUNT_OF_OUTPUT>0) print_progressbar(1);
 
-    if (!run_urqmd_in_memory_) {
+    if (!run_transport_in_memory_) {
         ofstream of_sample_format(samples_format_filename.c_str());
         // Be careful that ParameterReader class convert all strings to lower case
         // so do NOT use variable names that differ only by cases!
@@ -1770,7 +1771,7 @@ void EmissionFunctionArray::sample_using_dN_pTdpTdphidy(bool single_event) {
     samples_control_filename << path_ << "/samples_control_"
                              << particle->monval << ".dat";
     ofstream of_control;
-    if (!run_urqmd_in_memory_) {
+    if (!run_transport_in_memory_) {
         remove(samples_control_filename.str().c_str());
         of_control.open(samples_control_filename.str().c_str());
     }
@@ -1779,7 +1780,7 @@ void EmissionFunctionArray::sample_using_dN_pTdpTdphidy(bool single_event) {
     std::stringstream samples_filename;
     samples_filename << path_ << "/samples_" << particle->monval << ".dat";
     ofstream of_sample;
-    if (!run_urqmd_in_memory_) {
+    if (!run_transport_in_memory_) {
         remove(samples_filename.str().c_str());
         of_sample.open(samples_filename.str().c_str());
     }
@@ -1813,7 +1814,7 @@ void EmissionFunctionArray::sample_using_dN_pTdpTdphidy(bool single_event) {
          sampling_idx++) {
         long number_to_sample = determine_number_to_sample(
                                     dN, sampling_model, sampling_para1);
-        if (!run_urqmd_in_memory_) {
+        if (!run_transport_in_memory_) {
             // write to control file
             snprintf(line_buffer, 500, "%lu\n", number_to_sample);
             control_str_buffer << line_buffer;
@@ -2077,11 +2078,11 @@ void EmissionFunctionArray::sample_using_dN_pTdpTdphidy(bool single_event) {
             double z = surf->tau*sinh(eta_s);
             double t = surf->tau*cosh(eta_s);
 
-            if (use_urqmd_format_ || run_urqmd_in_memory_) {
+            if (use_urqmd_format_ || run_transport_in_memory_) {
                 store_sample(sampling_idx, particle->monval, mass, E,
                              px, py, p_z, t, surf->xpt, surf->ypt, z);
             }
-            if (run_urqmd_in_memory_) continue;
+            if (run_transport_in_memory_) continue;
 
             // write to sample file
             if (!USE_OSCAR_FORMAT) {
@@ -2134,7 +2135,7 @@ void EmissionFunctionArray::sample_using_dN_pTdpTdphidy(bool single_event) {
     cout << endl << "Average number of violations: " 
          << float(total_violation)/event_count/dN << endl;
 
-    if (!run_urqmd_in_memory_) {
+    if (!run_transport_in_memory_) {
         ofstream of_sample_format(samples_format_filename.c_str());
         // Be careful that ParameterReader class convert all strings to lower case
         // so do NOT use variable names that differ only by cases!
@@ -2582,7 +2583,7 @@ void EmissionFunctionArray::shell(const SampleEventSink &consume) {
     int calculate_vn = paraRdr->getVal("calculate_vn");
     int historic_format = paraRdr->getVal("use_historic_flow_output_format");
 
-    if (!consume && (use_urqmd_format_ || run_urqmd_in_memory_)
+    if (!consume && (use_urqmd_format_ || run_transport_in_memory_)
         && (MC_sampling == 1 || MC_sampling == 3)) {
         for (long i = 0; i < number_of_repeated_sampling; ++i) {
             Hadron_list->push_back(new vector<iSS_Hadron>);
@@ -2681,7 +2682,7 @@ void EmissionFunctionArray::shell(const SampleEventSink &consume) {
             && USE_OSCAR_FORMAT) {
             combine_samples_to_OSCAR();
         }
-        if (!use_urqmd_format_ && !run_urqmd_in_memory_
+        if (!use_urqmd_format_ && !run_transport_in_memory_
             && flag_store_samples_in_memory == 1) {
             if (USE_OSCAR_FORMAT) {
                 combine_samples_to_OSCAR();
@@ -3447,7 +3448,7 @@ void EmissionFunctionArray::sample_conventional_events(int event_count, bool sin
         std::stringstream samples_control_filename;
         samples_control_filename << path_ << "/samples_control_"
                                  << particle->monval << ".dat";
-        if (!run_urqmd_in_memory_) remove(samples_control_filename.str().c_str());
+        if (!run_transport_in_memory_) remove(samples_control_filename.str().c_str());
         ofstream of_control;
         if (flag_output_samples_into_files == 1) {
             of_control.open(samples_control_filename.str().c_str(),
@@ -3457,7 +3458,7 @@ void EmissionFunctionArray::sample_conventional_events(int event_count, bool sin
         // the sample file contains the actual samples
         std::stringstream samples_filename;
         samples_filename << path_ << "/samples_" << particle->monval << ".dat";
-        if (!run_urqmd_in_memory_) remove(samples_filename.str().c_str());
+        if (!run_transport_in_memory_) remove(samples_filename.str().c_str());
         ofstream of_sample;
         if (flag_output_samples_into_files == 1) {
             of_sample.open(samples_filename.str().c_str(),
@@ -4533,7 +4534,7 @@ std::string EmissionFunctionArray::add_one_sampled_particle(
         store_sample(repeated_sampling_idx, particle_monval, mass, E,
                      px, py, p_z, t, surf->xpt, surf->ypt, z);
     }
-    if (run_urqmd_in_memory_) return {};
+    if (run_transport_in_memory_) return {};
 
     // write to sample file
     if (!USE_OSCAR_FORMAT) {
