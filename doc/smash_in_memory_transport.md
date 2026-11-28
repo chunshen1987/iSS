@@ -155,14 +155,12 @@ conversion.
 
 ## Remaining limitations
 
-I compared the iSS SMASH sampling table with the output of
-`smash -q -i config.yaml -t tabulations --dump_iSS`, including the implied
-antibaryon partners. SMASH 3.4.2
-contains all 618 iSS table entries and all 400 selected PDG IDs. Among the
-selected IDs, 136 resonance pole masses and 142 pole widths differ. Selected
-stable masses agree. iSS still samples from its existing table and SMASH
-uses its release table for transport and decays. A consistent update of the
-iSS resonance and EOS tables would change the sampler physics and requires
-its own validation. The checks here cover the interface and a small
-fixed-seed event. Production-scale performance and observables relative to
-UrQMD remain unmeasured.
+During integration, I compared the then-current iSS sampling table with
+`smash -q -i config.yaml -t tabulations -x`, including the implied
+antibaryon partners. SMASH 3.4.2 contained all 618 iSS table entries and all
+400 selected IDs. Among the selected IDs, 136 resonance pole masses and
+142 pole widths differed. The later
+[SMASH 3.4.2 table update](smash_342_particle_table.md) imported the release
+values. The checks here cover the interface and a small fixed-seed event.
+Production-scale performance and observables relative to UrQMD remain
+unmeasured.
