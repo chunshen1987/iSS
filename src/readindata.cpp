@@ -127,7 +127,7 @@ read_FOdata::read_FOdata(ParameterReader* paraRdr_in, string path,
         fluid_cell_size += music_vorticity_columns;
 
     n_eta_skip = 0;
-    int afterburner_id = paraRdr->getVal("afterburner_type");
+    const int afterburner_id = paraRdr->getVal("afterburner_type");
     if (afterburner_id == 1) {
         afterburner_type_ = AfterburnerType::UrQMD;
     } else if (afterburner_id == 2) {
@@ -135,11 +135,14 @@ read_FOdata::read_FOdata(ParameterReader* paraRdr_in, string path,
     } else {
         afterburner_type_ = AfterburnerType::PDG_Decay;
     }
-    if (iEOS_MUSIC_ == 9) {
-        afterburner_type_ = AfterburnerType::UrQMD;
-    }
-    if (iEOS_MUSIC_ == 91) {
-        afterburner_type_ = AfterburnerType::SMASH;
+    if ((iEOS_MUSIC_ == 9 && afterburner_type_ != AfterburnerType::UrQMD)
+        || (iEOS_MUSIC_ == 91 && afterburner_type_ != AfterburnerType::SMASH)) {
+        messager << "EOS_to_use = " << iEOS_MUSIC_ << " uses the "
+                 << (iEOS_MUSIC_ == 9 ? "UrQMD" : "SMASH")
+                 << " hadron gas. Keeping afterburner_type = " << afterburner_id
+                 << " and enabling regulateEOS = 1.";
+        messager.flush("warning");
+        paraRdr->setVal("regulateEOS", 1);
     }
 
     // only these EoS have a matching HRG table to regulate T and mu with:
@@ -1554,14 +1557,16 @@ int read_FOdata::getValuesFromHRGEOS(const double ed, const double nB,
         //     << endl;
     }
 
-    double Pdec1 = (  HRGEOS_[e_idx1+nB_idx1  ][2]*(1. - nB_frac1)
-                    + HRGEOS_[e_idx1+nB_idx1+1][2]*nB_frac1);
-    double Pdec2 = (  HRGEOS_[e_idx2+nB_idx2  ][2]*(1. - nB_frac2)
-                    + HRGEOS_[e_idx2+nB_idx2+1][2]*nB_frac2);
-    double Tdec1 = (  HRGEOS_[e_idx1+nB_idx1  ][3]*(1. - nB_frac1)
-                    + HRGEOS_[e_idx1+nB_idx1+1][3]*nB_frac1);
-    double Tdec2 = (  HRGEOS_[e_idx2+nB_idx2  ][3]*(1. - nB_frac2)
-                    + HRGEOS_[e_idx2+nB_idx2+1][3]*nB_frac2);
+    // The zero-chemical-potential tables have only one row per energy.
+    const int nB_step = (nBlen > 1 ? 1 : 0);
+    double Pdec1 = (  HRGEOS_[e_idx1+nB_idx1        ][2]*(1. - nB_frac1)
+                    + HRGEOS_[e_idx1+nB_idx1+nB_step][2]*nB_frac1);
+    double Pdec2 = (  HRGEOS_[e_idx2+nB_idx2        ][2]*(1. - nB_frac2)
+                    + HRGEOS_[e_idx2+nB_idx2+nB_step][2]*nB_frac2);
+    double Tdec1 = (  HRGEOS_[e_idx1+nB_idx1        ][3]*(1. - nB_frac1)
+                    + HRGEOS_[e_idx1+nB_idx1+nB_step][3]*nB_frac1);
+    double Tdec2 = (  HRGEOS_[e_idx2+nB_idx2        ][3]*(1. - nB_frac2)
+                    + HRGEOS_[e_idx2+nB_idx2+nB_step][3]*nB_frac2);
 
     eosVar[0] = Pdec1*(1 - e_frac) + Pdec2*e_frac;    // interpolate P
     eosVar[1] = Tdec1*(1 - e_frac) + Tdec2*e_frac;    // interpolate T

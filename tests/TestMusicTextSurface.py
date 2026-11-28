@@ -13,7 +13,8 @@ CELL = (ROOT / "tests/testViscousOneFluidCell3.dat").read_text().split()
 CHARGED_CELL = CELL + ["0.04", "-0.02"]
 
 
-def run_surface(directory, mode, rows, eos=20, diffusion=False):
+def run_surface(directory, mode, rows, eos=20, diffusion=False,
+                afterburner=1, regulate=0):
     (directory / "music_input").write_text(
         f"EOS_to_use {eos}\n"
         "Include_Bulk_Visc_Yes_1_No_0 1\n"
@@ -26,7 +27,9 @@ def run_surface(directory, mode, rows, eos=20, diffusion=False):
     )
     return subprocess.run(
         [str(EXE), "iSS_parameters.dat", str(directory), "surface.dat",
-         f"hydro_mode={mode}", "regulateEOS=0", "MC_sampling=0"],
+         f"hydro_mode={mode}", f"regulateEOS={regulate}", "MC_sampling=0",
+         f"afterburner_type={afterburner}",
+         "run_urqmd_in_memory=0", "run_smash_in_memory=0"],
         cwd=ROOT, capture_output=True, text=True, timeout=10,
     )
 
@@ -35,6 +38,12 @@ def check_charges(result, expected):
     assert result.returncode == 0, result.stdout + result.stderr
     charges = re.findall(r"nQ\[\d\] = ([-+\d.eE]+)", result.stdout)
     assert list(map(float, charges)) == expected, result.stdout
+
+
+def particle_count(output):
+    match = re.search(r"total number of particle species: (\d+)", output)
+    assert match, output
+    return int(match[1])
 
 
 with TemporaryDirectory() as workdir:
@@ -65,5 +74,39 @@ with TemporaryDirectory() as workdir:
         output = result.stdout + result.stderr
         assert result.returncode == 1, output
         assert "surface.dat at line 1: expected 36 numeric columns" in output
+
+    regulation_message = "Regulate local temperature with pure HRG EoS."
+    particle_counts = {}
+    for afterburner, eos in ((0, 14), (1, 9), (2, 91)):
+        result = run_surface(directory, 1, [CELL], eos=eos, afterburner=afterburner)
+        check_charges(result, [5000., 0., 0.])
+        assert regulation_message not in result.stdout
+        assert "Keeping afterburner_type" not in result.stdout
+        particle_counts[afterburner] = particle_count(result.stdout)
+
+    for eos, afterburners in ((9, (0, 2)), (91, (0, 1))):
+        for afterburner in afterburners:
+            result = run_surface(directory, 1, [CELL], eos=eos,
+                                 afterburner=afterburner)
+            check_charges(result, [5000., 0., 0.])
+            assert (
+                f"Keeping afterburner_type = {afterburner} and enabling regulateEOS = 1."
+                in result.stdout
+            )
+            assert regulation_message in result.stdout
+            assert particle_count(result.stdout) == particle_counts[afterburner]
+
+    for afterburner, eos in ((1, 9), (2, 91)):
+        result = run_surface(directory, 1, [CELL], eos=eos,
+                             afterburner=afterburner, regulate=1)
+        check_charges(result, [5000., 0., 0.])
+        assert regulation_message in result.stdout
+        assert "Keeping afterburner_type" not in result.stdout
+
+    # The final interval of the zero-chemical-potential SMASH HRG table.
+    highest_cell = CELL.copy()
+    highest_cell[12] = str(1.9995 / 0.197327053)
+    check_charges(run_surface(directory, 1, [highest_cell], eos=9, afterburner=2),
+                  [5000., 0., 0.])
 
 print("MUSIC text surface checks passed for both hydro modes.")
