@@ -41,8 +41,7 @@ class pretty_ostream {
     //! This function output error message
     void error(std::string message);
 
-    //! This function returns a string for the memory usage
-    //! of the current program in MB
+    //! Return the current resident set size as a string in MB (1024² bytes).
     std::string get_memory_usage();
 
     //! reload the << operator

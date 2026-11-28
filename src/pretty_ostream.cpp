@@ -3,10 +3,18 @@
 
 #include "pretty_ostream.h"
 
+#if defined(__APPLE__) || defined(__linux__)
+#include <unistd.h>
+#endif
+
+#if defined(__APPLE__)
 #include <sys/resource.h>
-#include <sys/time.h>
+// As in MUSIC, declare this here to avoid GCC issues with <libproc.h>.
+extern "C" int proc_pid_rusage(int pid, int flavor, rusage_info_t* buffer);
+#endif
 
 #include <algorithm>
+#include <fstream>
 #include <iomanip>
 
 using namespace std;
@@ -52,21 +60,27 @@ void pretty_ostream::error(string message) {
     cout << BOLD << RED << "[Error] " << message << RESET << endl;
 }
 
-//! This function returns a string for the memory usage
-//! of the current program in MB
 string pretty_ostream::get_memory_usage() {
-    struct rusage usage;
-    if (getrusage(RUSAGE_SELF, &usage) == 0) {
-        double memory_usage_in_MB = 0.0;
-#ifdef APPLE
-        memory_usage_in_MB = usage.ru_maxrss / 1024. / 1024.;  // MB in Apple
-#else
-        memory_usage_in_MB = usage.ru_maxrss / 1024.;  // MB in linux
-#endif
-        ostringstream memory_usage;
-        memory_usage << setprecision(4) << memory_usage_in_MB << " MB";
-        return (memory_usage.str());
-    } else {
-        return (0);
+    double rss_bytes = -1.;
+#if defined(__APPLE__)
+    rusage_info_v2 usage;
+    if (proc_pid_rusage(
+            getpid(), RUSAGE_INFO_V2, reinterpret_cast<rusage_info_t*>(&usage))
+        == 0) {
+        rss_bytes = static_cast<double>(usage.ri_resident_size);
     }
+#elif defined(__linux__)
+    // The first two statm fields are total and resident pages.
+    std::ifstream statm("/proc/self/statm");
+    long total_pages = 0, resident_pages = 0;
+    const long page_size = sysconf(_SC_PAGESIZE);
+    if (page_size > 0 && (statm >> total_pages >> resident_pages)) {
+        rss_bytes = static_cast<double>(resident_pages) * page_size;
+    }
+#endif
+    if (rss_bytes < 0.) return "0 MB";
+
+    ostringstream memory_usage;
+    memory_usage << setprecision(4) << rss_bytes / (1024. * 1024.) << " MB";
+    return memory_usage.str();
 }
