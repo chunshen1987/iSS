@@ -19,8 +19,13 @@ are in `/tmp`. Use a persistent prefix for an installation that must survive
 temporary-directory cleanup.
 
 ```sh
-git clone --depth 1 --branch SMASH-3.4.2 \
-  https://github.com/smash-transport/smash.git /tmp/iss-smash-3.4.2
+git -c init.defaultBranch=main init --quiet /tmp/iss-smash-3.4.2
+git -C /tmp/iss-smash-3.4.2 fetch --depth 1 --no-tags \
+  https://github.com/smash-transport/smash.git \
+  d5713070acbd3f124b312ca1fe8056478f5d2cc8 \
+  refs/tags/SMASH-3.4.2:refs/tags/SMASH-3.4.2
+git -C /tmp/iss-smash-3.4.2 checkout --quiet --detach \
+  d5713070acbd3f124b312ca1fe8056478f5d2cc8
 curl -fL https://pythia.org/releases/pythia83/pythia8316.tgz \
   -o /tmp/iss-pythia8316.tgz
 tar xf /tmp/iss-pythia8316.tgz -C /tmp

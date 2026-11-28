@@ -30,6 +30,10 @@ function(enable_smash target)
     target_compile_features(${target} PRIVATE cxx_std_17)
     target_link_libraries(${target} SMASH::smash Threads::Threads)
     set_property(TARGET ${target} PROPERTY INSTALL_RPATH_USE_LINK_PATH TRUE)
+    # CMake omits in-tree link directories from the automatic install RPATH.
+    # Keep the directory of the selected SMASH library on each direct user.
+    set_property(TARGET ${target} APPEND PROPERTY INSTALL_RPATH
+        "$<TARGET_FILE_DIR:SMASH::smash>")
 endfunction()
 
 add_library(${lib_name} SHARED ${SOURCES})
@@ -55,10 +59,13 @@ else (link_with_lib)
         target_compile_definitions(${exe_name} PRIVATE ISS_WITH_URQMD)
         target_link_libraries(${exe_name} iss_urqmd_fortran Threads::Threads)
     endif ()
-    if (ISS_ENABLE_SMASH)
-        enable_smash(${exe_name})
-    endif ()
 endif (link_with_lib)
+
+set_target_properties(${exe_name} PROPERTIES
+    INSTALL_RPATH "$<IF:$<PLATFORM_ID:Darwin>,@loader_path/lib,$ORIGIN/lib>")
+if (ISS_ENABLE_SMASH AND NOT link_with_lib)
+    enable_smash(${exe_name})
+endif ()
 
 if (APPLE)
     set_target_properties (${exe_name} PROPERTIES COMPILE_FLAGS "-DAPPLE")

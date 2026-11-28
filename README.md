@@ -95,16 +95,29 @@ auto result = transport.evolve(sample);  // sample is a std::vector<iSS_Hadron>
 In-memory SMASH transport
 ------------------------
 
-Install SMASH 3.4.2 and its dependencies using the upstream build instructions.
-The optional iSS build uses the SMASH Core CMake package, CMake 3.28 or newer,
-and a C++17 compiler. [SMASH 3.4.2 installation guide](https://github.com/smash-transport/smash/blob/SMASH-3.4.2/INSTALL.md)
+The optional iSS build requires CMake 3.28 or newer, a C++17 compiler, and
+the Eigen3 and GSL development packages. CMake first looks for a usable
+SMASH 3.4.2 Core installation and its PYTHIA 8.316 dependency. If that
+installation is unavailable, configure runs a script that downloads and
+builds SMASH and, when needed, PYTHIA. The fallback uses Git, curl, and
+GNU Make. [SMASH 3.4.2 installation guide](https://github.com/smash-transport/smash/blob/SMASH-3.4.2/INSTALL.md)
 
 ```sh
-cmake -S . -B build-smash -DISS_ENABLE_SMASH=ON \
-  -DCMAKE_PREFIX_PATH=/path/to/install/smash-3.4.2
+cmake -S . -B build-smash -DISS_ENABLE_SMASH=ON
 cmake --build build-smash -j
 ctest --test-dir build-smash --output-on-failure
 ```
+
+Use `CMAKE_PREFIX_PATH` for installations outside CMake's standard search
+paths. If only PYTHIA is installed, pass its installation root with
+`-DPYTHIA_ROOT_DIR=/path/to/pythia8316`. The fallback builds SMASH and
+PYTHIA with one job by default to limit peak memory use. For an existing
+build directory, rerun configure with `-DISS_SMASH_BUILD_JOBS=1` to replace
+the cached job count. Set a larger value explicitly to build dependencies
+in parallel.
+The first configure can take several minutes. Later configures reuse the
+dependencies in `build-smash/_deps/iss-smash`, including PYTHIA's runtime
+XML data and the dependency build logs.
 
 Set `afterburner_type = 2` and `run_smash_in_memory = 1`. Keep
 `run_urqmd_in_memory = 0`. Both backends can be compiled into the same iSS
@@ -123,6 +136,11 @@ Set the optional environment variable `ISS_SMASH_TABULATIONS` to a
 writable directory to reuse SMASH's cross-section integral cache on later
 runs. Otherwise the integrals are calculated in memory once per process.
 Pythia's XML data must remain available at the path used to build SMASH.
+
+After `cmake --install build-smash` or `make install` from that build
+directory, the root `iSS.e` loads iSS's library from `lib/` and finds SMASH
+at the location selected by CMake. Keep the dependency directory available
+when using the automatically built SMASH.
 
 C++ callers can link the enabled `libiSS` and include `smash_transport.h`
 from `src`. `SmashTransport(end_time, seed).evolve(sample)` returns the

@@ -45,12 +45,7 @@ if (ISS_ENABLE_SMASH)
     if (CMAKE_VERSION VERSION_LESS 3.28)
         message(FATAL_ERROR "ISS_ENABLE_SMASH requires CMake 3.28 or newer")
     endif ()
-    block()
-        # The SMASH 3.4.2 FindEigen3 module reports cached Eigen 3.x using
-        # EIGEN3_FOUND. Prefer Eigen's config package for repeat configuration.
-        set(CMAKE_FIND_PACKAGE_PREFER_CONFIG TRUE)
-        find_package(SMASH 3.4.2 EXACT CONFIG REQUIRED COMPONENTS Core)
-    endblock()
+    include(cmake/SMASH.cmake)
     find_package(Threads REQUIRED)
     enable_testing()
 endif ()
