@@ -72,14 +72,18 @@ RandomVariable2DArray::RandomVariable2DArray(
 RandomVariable2DArray::~RandomVariable2DArray() { delete invCDF; }
 
 //----------------------------------------------------------------------
-void RandomVariable2DArray::sampleAccToInvCDF(long* idx_left, long* idx_right)
+void RandomVariable2DArray::sampleAccToInvCDF(long* idx_left, long* idx_right) {
+    sampleAccToInvCDF(idx_left, idx_right, *ran_gen_ptr.lock());
+}
+
+void RandomVariable2DArray::sampleAccToInvCDF(
+    long* idx_left, long* idx_right, RandomUtil::Random& ran) const
 // Sample according to inverse CDF, which gives a (left, right) pair.
 // indices start with 0.
 {
     long l = binarySearch(
-        invCDF, (*invCDF)[0]
-                    + (data_sum - (*invCDF)[0] - 1e-15)
-                          * ran_gen_ptr.lock()->rand_uniform());
+        invCDF,
+        (*invCDF)[0] + (data_sum - (*invCDF)[0] - 1e-15) * ran.rand_uniform());
     *idx_right = l % size_right;
     *idx_left = (l - *idx_right) / size_right;
 }

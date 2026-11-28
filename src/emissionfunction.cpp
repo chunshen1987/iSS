@@ -1199,7 +1199,7 @@ void EmissionFunctionArray::calculate_dN_pTdpTdphidy_and_flows_4all(
 
 //***************************************************************************
 void EmissionFunctionArray::sample_using_dN_dxtdetady_smooth_pT_phi(
-    bool single_event) {
+    TransportEventStreams *streams) {
     // This version give smooth distribution in pT and phi.
     // Sample according to the dN_dxtdetady and dN_dxtdetady_pT_max array. These
     // arrays are asssumed to be already cacluated.
@@ -1222,7 +1222,8 @@ void EmissionFunctionArray::sample_using_dN_dxtdetady_smooth_pT_phi(
     // -- model parameter:
     //    1): The fractional part of dN_dy is used as a probability to determine
     //       whether we have 0 or 1 more particle.
-    const int event_count = single_event ? 1 : number_of_repeated_sampling;
+    const int event_count = streams ? static_cast<int>(streams->size())
+                                    : number_of_repeated_sampling;
     Stopwatch sw;
     sw.tic();
 
@@ -1321,8 +1322,11 @@ void EmissionFunctionArray::sample_using_dN_dxtdetady_smooth_pT_phi(
     long control_writing_signal = 0;
     long maximum_impatience = 5000;  // used in pt-phi sampling
     for (long sampling_idx = 1; sampling_idx <= event_count; sampling_idx++) {
-        long number_to_sample =
-            determine_number_to_sample(dN, sampling_model, sampling_para1);
+        auto *stream = streams ? &(*streams)[sampling_idx - 1] : nullptr;
+        auto &ran = stream ? stream->momentum : *ran_gen_ptr;
+        auto *multiplicity = stream ? stream->multiplicity.get() : gsl_random_r;
+        long number_to_sample = determine_number_to_sample(
+            dN, sampling_model, sampling_para1, ran, multiplicity);
         if (!run_transport_in_memory_) {
             // write to control file
             snprintf(line_buffer, 500, "%lu\n", number_to_sample);
@@ -1339,7 +1343,7 @@ void EmissionFunctionArray::sample_using_dN_dxtdetady_smooth_pT_phi(
         long sample_idx = 1;
         while (sample_idx <= number_to_sample) {
             // first, sample eta and freeze-out cell index
-            rand2D.sampleAccToInvCDF(&y_minus_eta_s_idx, &FO_idx);
+            rand2D.sampleAccToInvCDF(&y_minus_eta_s_idx, &FO_idx, ran);
             const FO_surf *surf = &(*FOsurf_ptr)[FO_idx];
 
             // Table starts with 1
@@ -1419,7 +1423,7 @@ void EmissionFunctionArray::sample_using_dN_dxtdetady_smooth_pT_phi(
                 // refer to calculate_dNArrays function to see how the rate
                 // is calculated
                 // Basically it is "just Cooper-Frye"
-                pT = sqrt(pT_to * pT_to * ran_gen_ptr->rand_uniform());
+                pT = sqrt(pT_to * pT_to * ran.rand_uniform());
                 mT = sqrt(mass * mass + pT * pT);
 
                 double pt =
@@ -1427,7 +1431,7 @@ void EmissionFunctionArray::sample_using_dN_dxtdetady_smooth_pT_phi(
                 double pz =
                     (mT * hypertrig_y_minus_eta_table[y_minus_eta_s_idx][1]);
 
-                phi = 2 * M_PI * ran_gen_ptr->rand_uniform();
+                phi = 2 * M_PI * ran.rand_uniform();
                 px = pT * cos(phi);
                 py = pT * sin(phi);
 
@@ -1489,8 +1493,7 @@ void EmissionFunctionArray::sample_using_dN_dxtdetady_smooth_pT_phi(
                 // may not be the maximum for the actual continuous function
                 if (AMOUNT_OF_OUTPUT > 1 && test > 1.) cout << "WTH?!" << endl;
 
-                if (ran_gen_ptr->rand_uniform() < test)
-                    break;  // accept sample!
+                if (ran.rand_uniform() < test) break;  // accept sample!
 
                 tries++;
             }
@@ -1505,11 +1508,11 @@ void EmissionFunctionArray::sample_using_dN_dxtdetady_smooth_pT_phi(
                 sample_idx++;  // write-out sample
 
             if (positive_y_minus_eta_table_only) {
-                double flip_a_coin = ran_gen_ptr->rand_uniform();
+                double flip_a_coin = ran.rand_uniform();
                 if (flip_a_coin > 0.5) y_minus_eta_s = -y_minus_eta_s;
             }
 
-            double y = y_LB + ran_gen_ptr->rand_uniform() * (y_RB - y_LB);
+            double y = y_LB + ran.rand_uniform() * (y_RB - y_LB);
             double eta_s = y - y_minus_eta_s;
             double p_z = mT * sinh(y);
             double E = mT * cosh(y);
@@ -1616,7 +1619,8 @@ void EmissionFunctionArray::sample_using_dN_dxtdetady_smooth_pT_phi(
 //***************************************************************************
 
 //***************************************************************************
-void EmissionFunctionArray::sample_using_dN_pTdpTdphidy(bool single_event) {
+void EmissionFunctionArray::sample_using_dN_pTdpTdphidy(
+    TransportEventStreams *streams) {
     // Sample according to the dN_pTdpTdphidy and dN_pTdpTdphidy_max array.
     // These arrays are asssumed to be already cacluated. The particle index is
     // assumed to be already stored in the "last_particle_idx" internal
@@ -1636,7 +1640,8 @@ void EmissionFunctionArray::sample_using_dN_pTdpTdphidy(bool single_event) {
     // -- model parameter:
     //    1): The fractional part of dN_dy is used as a probability to determine
     //       whether we have 0 or 1 more particle.
-    const int event_count = single_event ? 1 : number_of_repeated_sampling;
+    const int event_count = streams ? static_cast<int>(streams->size())
+                                    : number_of_repeated_sampling;
     Stopwatch sw;
     sw.tic();
 
@@ -1772,8 +1777,11 @@ void EmissionFunctionArray::sample_using_dN_pTdpTdphidy(bool single_event) {
     // double largest_violation = -1.0;
 
     for (long sampling_idx = 1; sampling_idx <= event_count; sampling_idx++) {
-        long number_to_sample =
-            determine_number_to_sample(dN, sampling_model, sampling_para1);
+        auto *stream = streams ? &(*streams)[sampling_idx - 1] : nullptr;
+        auto &ran = stream ? stream->momentum : *ran_gen_ptr;
+        auto *multiplicity = stream ? stream->multiplicity.get() : gsl_random_r;
+        long number_to_sample = determine_number_to_sample(
+            dN, sampling_model, sampling_para1, ran, multiplicity);
         if (!run_transport_in_memory_) {
             // write to control file
             snprintf(line_buffer, 500, "%lu\n", number_to_sample);
@@ -1792,7 +1800,7 @@ void EmissionFunctionArray::sample_using_dN_pTdpTdphidy(bool single_event) {
         long sample_idx = 1;
         while (sample_idx <= number_to_sample) {
             // first, sample eta and freeze-out cell index
-            rand2D.sampleAccToInvCDF(&pT_idx, &phi_idx);
+            rand2D.sampleAccToInvCDF(&pT_idx, &phi_idx, ran);
             double pT = pT_tab4Sampling.get(1, pT_idx + 1);
             double phi = phi_tab4Sampling.get(1, phi_idx + 1);
 
@@ -1809,8 +1817,7 @@ void EmissionFunctionArray::sample_using_dN_pTdpTdphidy(bool single_event) {
                 bool found_sample = false;
 
                 // get a surface index
-                FO_idx =
-                    floor(ran_gen_ptr->rand_uniform() * (FO_length - 1e-30));
+                FO_idx = floor(ran.rand_uniform() * (FO_length - 1e-30));
 
                 const FO_surf *surf = &(*FOsurf_ptr)[FO_idx];
 
@@ -1940,8 +1947,7 @@ void EmissionFunctionArray::sample_using_dN_pTdpTdphidy(bool single_event) {
                     total_violation++;
                 }
 
-                if (ran_gen_ptr->rand_uniform()
-                    > results_max / dN_max_sampling) {
+                if (ran.rand_uniform() > results_max / dN_max_sampling) {
                     tries++;
                     continue;
                 }  // discard this freeze-out cell
@@ -1950,8 +1956,7 @@ void EmissionFunctionArray::sample_using_dN_pTdpTdphidy(bool single_event) {
                      sub_try++) {
                     // get a y-eta_s index
                     y_minus_eta_s_idx = (floor(
-                        ran_gen_ptr->rand_uniform()
-                        * (y_minus_eta_tab_length - 1e-30)));
+                        ran.rand_uniform() * (y_minus_eta_tab_length - 1e-30)));
                     double pt =
                         (mT
                          * hypertrig_y_minus_eta_table[y_minus_eta_s_idx][0]);
@@ -2012,7 +2017,7 @@ void EmissionFunctionArray::sample_using_dN_pTdpTdphidy(bool single_event) {
                         total_violation++;
                     }
 
-                    if (ran_gen_ptr->rand_uniform() < result / results_max) {
+                    if (ran.rand_uniform() < result / results_max) {
                         found_sample = true;
                         break;
                     }  // accept sample!
@@ -2038,12 +2043,12 @@ void EmissionFunctionArray::sample_using_dN_pTdpTdphidy(bool single_event) {
             double y_minus_eta_s =
                 y_minus_eta_tab->get(1, y_minus_eta_s_idx + 1);
             if (positive_y_minus_eta_table_only) {
-                double flip_a_coin = ran_gen_ptr->rand_uniform();
+                double flip_a_coin = ran.rand_uniform();
                 if (flip_a_coin > 0.5) y_minus_eta_s = -y_minus_eta_s;
             }
 
             const FO_surf *surf = &(*FOsurf_ptr)[FO_idx];
-            double y = y_LB + ran_gen_ptr->rand_uniform() * (y_RB - y_LB);
+            double y = y_LB + ran.rand_uniform() * (y_RB - y_LB);
             double eta_s = y - y_minus_eta_s;
             double p_z = mT * sinh(y);
             double E = mT * cosh(y);
@@ -2167,7 +2172,8 @@ void EmissionFunctionArray::sample_using_dN_pTdpTdphidy(bool single_event) {
 
 //***************************************************************************
 inline long EmissionFunctionArray::determine_number_to_sample(
-    double dN_dy_in, int model, double para1) {
+    double dN_dy_in, int model, double para1, RandomUtil::Random &ran,
+    gsl_rng *multiplicity) {
     // From a non-integer averaged particles number dN, return an actual
     // interger particle number that can be used in sampling.
     if (dN_dy_in < 0) {
@@ -2188,8 +2194,7 @@ inline long EmissionFunctionArray::determine_number_to_sample(
         case 1:  // with possibly 1 more particle
             number_to_sample = dN_dy_int;
             // lucky! 1 more particle...
-            if (ran_gen_ptr->rand_uniform() < dN_dy_fraction)
-                number_to_sample++;
+            if (ran.rand_uniform() < dN_dy_fraction) number_to_sample++;
             break;
         case 10:  // use NBD
             k = para1 * dN_dy_fraction;
@@ -2198,7 +2203,7 @@ inline long EmissionFunctionArray::determine_number_to_sample(
                 number_to_sample = dN_dy_int;
             else
                 number_to_sample =
-                    (dN_dy_int + gsl_ran_negative_binomial(gsl_random_r, p, k));
+                    (dN_dy_int + gsl_ran_negative_binomial(multiplicity, p, k));
             break;
         case 20:
             k = para1 * dN_dy;
@@ -2207,13 +2212,13 @@ inline long EmissionFunctionArray::determine_number_to_sample(
                 number_to_sample = dN_dy_int;
             else
                 number_to_sample =
-                    (gsl_ran_negative_binomial(gsl_random_r, p, k));
+                    (gsl_ran_negative_binomial(multiplicity, p, k));
             break;
         case 30:  // use Poisson distribution
             if (dN_dy < 1e-15)
                 number_to_sample = 0;
             else
-                number_to_sample = gsl_ran_poisson(gsl_random_r, dN_dy);
+                number_to_sample = gsl_ran_poisson(multiplicity, dN_dy);
             break;
         default:
             cout << "EmissionFunctionArray::"
@@ -2229,7 +2234,7 @@ inline long EmissionFunctionArray::determine_number_to_sample(
 
 //***************************************************************************
 void EmissionFunctionArray::calculate_dN_dxtdetady_and_sample_4all(
-    bool single_event, bool write_diagnostics)
+    TransportEventStreams *streams, bool write_diagnostics)
 // Calculate dN_dxtdetady then sample.
 {
     cout << endl
@@ -2288,7 +2293,7 @@ void EmissionFunctionArray::calculate_dN_dxtdetady_and_sample_4all(
         }
 
         cout << " -- Sampling using dN_dxtdetady: ";
-        sample_using_dN_dxtdetady_smooth_pT_phi(single_event);
+        sample_using_dN_dxtdetady_smooth_pT_phi(streams);
     }
 
     sw.toc();
@@ -2571,24 +2576,23 @@ void EmissionFunctionArray::shell(const SampleEventSink &consume) {
     if (consume) {
         const int count = MC_sampling == 2 ? sampling_event_count()
                                            : number_of_repeated_sampling;
-        for (auto *event : *Hadron_list) delete event;
-        Hadron_list->clear();
-        if (count > 0) Hadron_list->push_back(new vector<iSS_Hadron>);
         try {
-            for (int iev = 0; iev < count; ++iev) {
-                auto &event = *Hadron_list->front();
-                event.clear();
-                if (MC_sampling == 1) {
-                    calculate_dN_dxtdetady_and_sample_4all(true, iev == 0);
-                } else if (MC_sampling == 2) {
-                    sample_conventional_events(1, true);
-                    if (flag_perform_decays == 1)
-                        perform_resonance_feed_down(Hadron_list);
-                } else {
-                    sample_spectra(true);
-                }
-                consume(event, iev, count);
-            }
+            sample_transport_batches(
+                count, *Hadron_list, *ran_gen_ptr, gsl_type_random_number,
+                consume, messager,
+                [&](TransportEventStreams &streams, bool first_batch) {
+                    if (MC_sampling == 1) {
+                        calculate_dN_dxtdetady_and_sample_4all(
+                            &streams, first_batch);
+                    } else if (MC_sampling == 2) {
+                        sample_conventional_events(
+                            static_cast<int>(streams.size()), &streams);
+                        if (flag_perform_decays == 1)
+                            perform_resonance_feed_down(Hadron_list, &streams);
+                    } else {
+                        sample_spectra(&streams);
+                    }
+                });
         } catch (...) {
             restore_surface();
             throw;
@@ -2625,7 +2629,7 @@ void EmissionFunctionArray::shell(const SampleEventSink &consume) {
     } else if (MC_sampling == 3) {
         // If the signed spectrum was written separately, sample the
         // nonnegative-flux surface here.
-        if (filter_sampling_surface) sample_spectra(false);
+        if (filter_sampling_surface) sample_spectra();
         if (!use_urqmd_format_ && USE_OSCAR_FORMAT) {
             combine_samples_to_OSCAR();
         }
@@ -2638,10 +2642,10 @@ void EmissionFunctionArray::shell(const SampleEventSink &consume) {
     restore_surface();
 }
 
-void EmissionFunctionArray::sample_spectra(bool single_event) {
+void EmissionFunctionArray::sample_spectra(TransportEventStreams *streams) {
     for (int particle_idx : chosen_particles_sampling_table) {
         calculate_dN_pTdpTdphidy(particle_idx);
-        sample_using_dN_pTdpTdphidy(single_event);
+        sample_using_dN_pTdpTdphidy(streams);
     }
 }
 
@@ -3304,11 +3308,11 @@ int EmissionFunctionArray::sampling_event_count() {
 void
 EmissionFunctionArray::sample_using_dN_dxtdy_4all_particles_conventional() {
     number_of_repeated_sampling = sampling_event_count();
-    sample_conventional_events(number_of_repeated_sampling, false);
+    sample_conventional_events(number_of_repeated_sampling);
 }
 
 void EmissionFunctionArray::sample_conventional_events(
-    int event_count, bool single_event) {
+    int event_count, TransportEventStreams *streams) {
     /*
      Sample using the already calculated dN_dxtdy_4all array.
      Different model can be used in the sampling.
@@ -3341,7 +3345,7 @@ void EmissionFunctionArray::sample_conventional_events(
         exit(-1);
     }
 
-    if (flag_store_samples_in_memory == 1 && !single_event) {
+    if (flag_store_samples_in_memory == 1 && !streams) {
         for (int isample = 0; isample < event_count; isample++) {
             Hadron_list->push_back(new vector<iSS_Hadron>);
         }
@@ -3465,8 +3469,13 @@ void EmissionFunctionArray::sample_conventional_events(
 
         for (long repeated_sampling_idx = 1;
              repeated_sampling_idx <= event_count; repeated_sampling_idx++) {
-            long number_to_sample =
-                determine_number_to_sample(dN, sampling_model, sampling_para1);
+            auto *stream =
+                streams ? &(*streams)[repeated_sampling_idx - 1] : nullptr;
+            auto &ran = stream ? stream->momentum : *ran_gen_ptr;
+            auto *multiplicity =
+                stream ? stream->multiplicity.get() : gsl_random_r;
+            long number_to_sample = determine_number_to_sample(
+                dN, sampling_model, sampling_para1, ran, multiplicity);
 
             control_writing_signal++;
             if (flag_output_samples_into_files == 1) {
@@ -3484,7 +3493,7 @@ void EmissionFunctionArray::sample_conventional_events(
             long sample_idx = 1;
             while (sample_idx <= number_to_sample) {
                 // first, sample eta and freeze-out cell index
-                long FO_idx = rand1D.rand();
+                long FO_idx = rand1D.rand(ran);
                 const FO_surf *surf = &(*FOsurf_ptr)[FO_idx];
 
                 if (INCLUDE_BULK_DELTAF == 1)
@@ -3506,7 +3515,7 @@ void EmissionFunctionArray::sample_conventional_events(
                     mass, degen, sign, baryon, strange, charge, pT_to,
                     y_minus_eta_s_range, maximum_guess, surf,
                     bulkvisCoefficients, deltaf_qmu_coeff, pT, phi,
-                    y_minus_eta_s);
+                    y_minus_eta_s, ran);
 
                 if (status == 0) {
                     continue;
@@ -3517,8 +3526,7 @@ void EmissionFunctionArray::sample_conventional_events(
 
                 double eta_s = surf->eta;
                 if (boost_invariant_) {
-                    double rap =
-                        (y_LB + (y_RB - y_LB) * ran_gen_ptr->rand_uniform());
+                    double rap = (y_LB + (y_RB - y_LB) * ran.rand_uniform());
                     eta_s = rap - y_minus_eta_s;
                 }
 
@@ -3546,7 +3554,7 @@ void EmissionFunctionArray::sample_conventional_events(
                             mass, degen, sign, -baryon, -strange, -charge,
                             pT_to, y_minus_eta_s_range, maximum_guess, surf,
                             bulkvisCoefficients, deltaf_qmu_coeff, pT2, phi2,
-                            y_minus_eta_s2);
+                            y_minus_eta_s2, ran);
                     } while (status2 == 0);
                     std::string particle_string2 = add_one_sampled_particle(
                         repeated_sampling_idx, FO_idx, surf, -particle->monval,
@@ -3996,7 +4004,8 @@ void EmissionFunctionArray::check_samples_in_memory() {
 }
 
 void EmissionFunctionArray::perform_resonance_feed_down(
-    vector<vector<iSS_Hadron> *> *input_particle_list) {
+    vector<vector<iSS_Hadron> *> *input_particle_list,
+    TransportEventStreams *streams) {
     cout << "perform resonance decays... " << endl;
     // loop over events
     unsigned int nev = input_particle_list->size();
@@ -4012,7 +4021,8 @@ void EmissionFunctionArray::perform_resonance_feed_down(
         // perform resonance decays
         for (unsigned int ipart = 0; ipart < temp_list.size(); ipart++) {
             vector<iSS_Hadron> *daughter_list = new vector<iSS_Hadron>;
-            decayer_ptr->perform_decays(&temp_list[ipart], daughter_list);
+            auto &ran = streams ? (*streams)[ievent].momentum : *ran_gen_ptr;
+            decayer_ptr->perform_decays(&temp_list[ipart], *daughter_list, ran);
             for (unsigned int idaughter = 0; idaughter < daughter_list->size();
                  idaughter++) {
                 if (decayer_ptr->check_particle_stable(
@@ -4232,7 +4242,7 @@ int EmissionFunctionArray::sample_momemtum_from_a_fluid_cell(
     const double y_minus_eta_s_range, const double maximum_guess,
     const FO_surf *surf, const std::array<double, 3> bulkvisCoefficients,
     const double deltaf_qmu_coeff, double &pT, double &phi,
-    double &y_minus_eta_s) {
+    double &y_minus_eta_s, RandomUtil::Random &ran) {
     const double Tdec = surf->Tdec;
     const double mu =
         baryon * surf->muB + strange * surf->muS + charge * surf->muQ;
@@ -4253,10 +4263,9 @@ int EmissionFunctionArray::sample_momemtum_from_a_fluid_cell(
         // Basically it is "just Cooper-Frye"
 
         // sample according to pT dpT
-        pT = sqrt(pT_to * pT_to * ran_gen_ptr->rand_uniform());
-        phi = 2 * M_PI * ran_gen_ptr->rand_uniform();
-        y_minus_eta_s =
-            ((1. - 2. * ran_gen_ptr->rand_uniform()) * y_minus_eta_s_range);
+        pT = sqrt(pT_to * pT_to * ran.rand_uniform());
+        phi = 2 * M_PI * ran.rand_uniform();
+        y_minus_eta_s = ((1. - 2. * ran.rand_uniform()) * y_minus_eta_s_range);
 
         double mT = sqrt(mass * mass + pT * pT);
         double px = pT * cos(phi);
@@ -4336,7 +4345,7 @@ int EmissionFunctionArray::sample_momemtum_from_a_fluid_cell(
                  << "than 1: " << accept_prob << endl;
         }
 
-        if (ran_gen_ptr->rand_uniform() < accept_prob) {
+        if (ran.rand_uniform() < accept_prob) {
             return (1);
         }
         tries++;

@@ -86,6 +86,10 @@ endif (unittest)
 
 if (ISS_ENABLE_SMASH OR ISS_ENABLE_URQMD)
     find_program(ISS_PYTHON_EXECUTABLE python3)
+    add_executable(test_transport_sample_batch ../tests/TestTransportSampleBatch.cpp)
+    target_include_directories(test_transport_sample_batch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_transport_sample_batch ${lib_name})
+    add_test(NAME transport_sample_batch COMMAND test_transport_sample_batch)
 endif ()
 
 if (ISS_ENABLE_SMASH AND ISS_PYTHON_EXECUTABLE)

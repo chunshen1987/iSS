@@ -21,7 +21,7 @@
 #include "data_struct.h"
 #include "particle_decay.h"
 #include "pretty_ostream.h"
-#include "sample_event_sink.h"
+#include "transport_sample_batch.h"
 
 class EmissionFunctionArray {
   private:
@@ -115,7 +115,8 @@ class EmissionFunctionArray {
 
     double **trig_phi_table, **hypertrig_y_minus_eta_table;
     inline long determine_number_to_sample(
-        double dN, int model = 1, double para1 = 0);
+        double dN, int model, double para1, RandomUtil::Random &ran,
+        gsl_rng *multiplicity);
 
     const gsl_rng_type *gsl_type_random_number;
     gsl_rng *gsl_random_r;
@@ -186,13 +187,15 @@ class EmissionFunctionArray {
         int perform_sampling = 0);
     void calculate_dN_pTdpTdphidy_and_flows_4all(int perform_sampling = 0);
     void calculate_dN_dxtdetady_and_sample_4all(
-        bool single_event = false, bool write_diagnostics = true);
+        TransportEventStreams *streams = nullptr,
+        bool write_diagnostics = true);
 
     void shell(const SampleEventSink &consume = {});  // it all starts here...
 
     int sampling_event_count();
-    void sample_conventional_events(int event_count, bool single_event);
-    void sample_spectra(bool single_event);
+    void sample_conventional_events(
+        int event_count, TransportEventStreams *streams = nullptr);
+    void sample_spectra(TransportEventStreams *streams = nullptr);
 
     void store_sample(
         long event_index, int pid, float mass, float energy, float px, float py,
@@ -209,7 +212,8 @@ class EmissionFunctionArray {
     std::string samples_format_filename;
 
     // First sampling method
-    void sample_using_dN_dxtdetady_smooth_pT_phi(bool single_event = false);
+    void sample_using_dN_dxtdetady_smooth_pT_phi(
+        TransportEventStreams *streams = nullptr);
     void calculate_dN_dtau_using_dN_dxtdetady(
         double tau0 = 0, double dtau = 0.5, double tau_max = 17);
     void calculate_dN_dphi_using_dN_pTdpTdphidy();
@@ -234,7 +238,7 @@ class EmissionFunctionArray {
     void sample_using_dN_dxtdy_4all_particles_conventional();
 
     // Third sampling method
-    void sample_using_dN_pTdpTdphidy(bool single_event = false);
+    void sample_using_dN_pTdpTdphidy(TransportEventStreams *streams = nullptr);
     Table pT_tab4Sampling, phi_tab4Sampling;
     int pT_tab4Sampling_length, phi_tab4Sampling_length;
     double **trig_phi_tab4Sampling;
@@ -259,7 +263,8 @@ class EmissionFunctionArray {
     }
 
     void perform_resonance_feed_down(
-        std::vector<std::vector<iSS_Hadron> *> *input_particle_list);
+        std::vector<std::vector<iSS_Hadron> *> *input_particle_list,
+        TransportEventStreams *streams = nullptr);
     int compute_number_of_sampling_needed(int number_of_particles_needed);
     double estimate_ideal_maximum(
         int sign, double mass, double Tdec, double mu, double f0_mass,
@@ -280,7 +285,7 @@ class EmissionFunctionArray {
         const double y_minus_eta_s_range, const double maximum_guess,
         const FO_surf *surf, const std::array<double, 3> bulkvisCoefficients,
         const double deltaf_qmu_coeff, double &pT, double &phi,
-        double &y_minus_eta_s);
+        double &y_minus_eta_s, RandomUtil::Random &ran);
     double estimate_maximum(
         const FO_surf *surf, const int real_particle_idx, const double mass,
         const double sign, const double degen, const int baryon,

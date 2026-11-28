@@ -22,7 +22,7 @@
 #include "data_struct.h"
 #include "particle_decay.h"
 #include "pretty_ostream.h"
-#include "sample_event_sink.h"
+#include "transport_sample_batch.h"
 
 class FSSW {
   private:
@@ -104,11 +104,13 @@ class FSSW {
     void print_event_totals(const EventTotals &totals);
 
     int sampling_event_count();
-    void sample_events(int event_count, bool single_event);
-    void finish_sampled_events();
+    void sample_events(
+        int event_count, TransportEventStreams *streams = nullptr);
+    void finish_sampled_events(TransportEventStreams *streams = nullptr);
 
     inline long determine_number_to_sample(
-        double dN, int model = 1, double para1 = 0);
+        double dN, int model, double para1, RandomUtil::Random &ran,
+        gsl_rng *multiplicity);
 
     const gsl_rng_type *gsl_type_random_number;
     gsl_rng *gsl_random_r;
@@ -235,7 +237,8 @@ class FSSW {
     void computeAvgTotalEnergyMomentum();
 
     void perform_resonance_feed_down(
-        std::vector<std::vector<iSS_Hadron> *> *input_particle_list);
+        std::vector<std::vector<iSS_Hadron> *> *input_particle_list,
+        TransportEventStreams *streams = nullptr);
     int compute_number_of_sampling_needed(double number_of_particles_needed);
     double get_deltaf_bulk(
         const double mass, const double pdotu, const double bulkPi,

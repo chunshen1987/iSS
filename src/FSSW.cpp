@@ -358,7 +358,8 @@ FSSW::~FSSW() {
 
 //***************************************************************************
 inline long FSSW::determine_number_to_sample(
-    double dN_dy_in, int model, double para1) {
+    double dN_dy_in, int model, double para1, RandomUtil::Random &ran,
+    gsl_rng *multiplicity) {
     // From a non-integer averaged particles number dN, return an actual
     // interger particle number that can be used in sampling.
     if (dN_dy_in < 0) {
@@ -379,8 +380,7 @@ inline long FSSW::determine_number_to_sample(
         case 1:  // with possibly 1 more particle
             number_to_sample = dN_dy_int;
             // lucky! 1 more particle...
-            if (ran_gen_ptr->rand_uniform() < dN_dy_fraction)
-                number_to_sample++;
+            if (ran.rand_uniform() < dN_dy_fraction) number_to_sample++;
             break;
         case 10:  // use NBD
             k = para1 * dN_dy_fraction;
@@ -389,7 +389,7 @@ inline long FSSW::determine_number_to_sample(
                 number_to_sample = dN_dy_int;
             else
                 number_to_sample =
-                    (dN_dy_int + gsl_ran_negative_binomial(gsl_random_r, p, k));
+                    (dN_dy_int + gsl_ran_negative_binomial(multiplicity, p, k));
             break;
         case 20:
             k = para1 * dN_dy;
@@ -398,13 +398,13 @@ inline long FSSW::determine_number_to_sample(
                 number_to_sample = dN_dy_int;
             else
                 number_to_sample =
-                    (gsl_ran_negative_binomial(gsl_random_r, p, k));
+                    (gsl_ran_negative_binomial(multiplicity, p, k));
             break;
         case 30:  // use Poisson distribution
             if (dN_dy < 1e-15)
                 number_to_sample = 0;
             else
-                number_to_sample = gsl_ran_poisson(gsl_random_r, dN_dy);
+                number_to_sample = gsl_ran_poisson(multiplicity, dN_dy);
             break;
         default:
             cout << "FSSW::"
@@ -451,9 +451,9 @@ struct FSSW::EventTotals {
     long unknown = 0;
 };
 
-void FSSW::finish_sampled_events() {
+void FSSW::finish_sampled_events(TransportEventStreams *streams) {
     if (flag_perform_decays_ && afterburner_type_ != AfterburnerType::SMASH) {
-        perform_resonance_feed_down(Hadron_list);
+        perform_resonance_feed_down(Hadron_list, streams);
     }
     if (flag_spectators_) addSpectatorsToHadronList();
 }
@@ -462,17 +462,14 @@ void FSSW::shell(const SampleEventSink &consume) {
     if (consume) {
         const int count = sampling_event_count();
         EventTotals totals;
-        for (auto *event : *Hadron_list) delete event;
-        Hadron_list->clear();
-        if (count > 0) Hadron_list->push_back(new vector<iSS_Hadron>);
-        for (int iev = 0; iev < count; ++iev) {
-            auto &event = *Hadron_list->front();
-            event.clear();
-            sample_events(1, true);
-            finish_sampled_events();
-            accumulate_event_totals(event, totals);
-            consume(event, iev, count);
-        }
+        sample_transport_batches(
+            count, *Hadron_list, *ran_gen_ptr, gsl_type_random_number, consume,
+            messager_, [&](TransportEventStreams &streams, bool) {
+                sample_events(static_cast<int>(streams.size()), &streams);
+                finish_sampled_events(&streams);
+                for (const auto *event : *Hadron_list)
+                    accumulate_event_totals(*event, totals);
+            });
         print_event_totals(totals);
         return;
     }
@@ -1065,23 +1062,21 @@ int FSSW::sampling_event_count() {
 
 void FSSW::sample_using_dN_dxtdy_4all_particles_conventional() {
     number_of_repeated_sampling = sampling_event_count();
-    sample_events(number_of_repeated_sampling, false);
+    sample_events(number_of_repeated_sampling);
 }
 
-void FSSW::sample_events(int event_count, bool single_event) {
+void FSSW::sample_events(int event_count, TransportEventStreams *streams) {
     /*
      Sample using the already calculated dN_dxtdy_4all array.
      Different model can be used in the sampling.
     */
     Stopwatch sw_total;
     sw_total.tic();
-    const bool verbose = !single_event || AMOUNT_OF_OUTPUT > 7;
+    const bool verbose = !streams || AMOUNT_OF_OUTPUT > 7;
     if (verbose) {
         messager_.info(
             " Function sample_using_dN_dxtdy_4all_particles started...");
     }
-    if (single_event)
-        messager_.info("Generating particle samples for a single event...");
 
     // control variables
     int sampling_model = paraRdr->getVal("dN_dy_sampling_model");
@@ -1094,7 +1089,7 @@ void FSSW::sample_events(int event_count, bool single_event) {
         exit(-1);
     }
 
-    if (flag_store_samples_in_memory == 1 && !single_event) {
+    if (flag_store_samples_in_memory == 1 && !streams) {
         for (int isample = 0; isample < event_count; isample++) {
             Hadron_list->push_back(new vector<iSS_Hadron>);
         }
@@ -1103,20 +1098,22 @@ void FSSW::sample_events(int event_count, bool single_event) {
     // Each event samples from its own stream, keyed by two draws from the
     // main generator. A fixed randomSeed gives the same events for any
     // number of threads, and repeated calls continue the main stream.
-    const std::uint32_t stream_key_hi = ran_gen_ptr->rand_uint32();
-    const std::uint32_t stream_key_lo = ran_gen_ptr->rand_uint32();
     std::vector<std::unique_ptr<RandomUtil::Random>> event_ran;
-    event_ran.reserve(event_count);
-    for (int iev = 0; iev < event_count; iev++) {
-        event_ran.emplace_back(
-            new RandomUtil::Random(stream_key_hi, stream_key_lo, iev));
+    if (!streams) {
+        const auto stream_key_hi = ran_gen_ptr->rand_uint32();
+        const auto stream_key_lo = ran_gen_ptr->rand_uint32();
+        event_ran.reserve(event_count);
+        for (int iev = 0; iev < event_count; iev++) {
+            event_ran.emplace_back(
+                new RandomUtil::Random(stream_key_hi, stream_key_lo, iev));
+        }
     }
     std::vector<long> number_to_sample(event_count, 0);
 
     // The momentum samplers cache the last (m - mu)/T, so each thread
     // needs its own.
-    const std::size_t number_of_threads =
-        single_event ? 1 : std::max(1, omp_get_max_threads());
+    const auto number_of_threads = static_cast<std::size_t>(
+        std::max(1, std::min(event_count, omp_get_max_threads())));
     while (momentum_samplers_.size() < number_of_threads) {
         momentum_samplers_.emplace_back(new MomentumSamplerShell(ran_gen_ptr));
     }
@@ -1191,20 +1188,23 @@ void FSSW::sample_events(int event_count, bool single_event) {
 
         // The counts come from the serial generators, in event order.
         for (int iev = 0; iev < event_count; iev++) {
-            number_to_sample[iev] =
-                determine_number_to_sample(dN, sampling_model, sampling_para1);
+            number_to_sample[iev] = determine_number_to_sample(
+                dN, sampling_model, sampling_para1,
+                streams ? (*streams)[iev].momentum : *ran_gen_ptr,
+                streams ? (*streams)[iev].multiplicity.get() : gsl_random_r);
         }
 
 // Events are independent: each one only writes its own hadron list
 // and draws from its own stream, so the samples do not depend on
 // the number of threads.
-#pragma omp parallel if (!single_event)
+#pragma omp parallel if (number_of_threads > 1) num_threads(number_of_threads)
         {
             MomentumSamplerShell &sampler =
                 *momentum_samplers_[omp_get_thread_num()];
 #pragma omp for schedule(dynamic)
             for (int iev = 0; iev < event_count; iev++) {
-                RandomUtil::Random &ran = *event_ran[iev];
+                RandomUtil::Random &ran =
+                    streams ? (*streams)[iev].momentum : *event_ran[iev];
                 const long repeated_sampling_idx = iev + 1;
                 long sample_idx = 1;
                 while (sample_idx <= number_to_sample[iev]) {
@@ -1990,7 +1990,8 @@ void FSSW::check_samples_in_memory() {
 }
 
 void FSSW::perform_resonance_feed_down(
-    vector<vector<iSS_Hadron> *> *input_particle_list) {
+    vector<vector<iSS_Hadron> *> *input_particle_list,
+    TransportEventStreams *streams) {
     cout << "perform resonance decays... " << endl;
     Stopwatch sw;
     sw.tic();
@@ -1998,17 +1999,21 @@ void FSSW::perform_resonance_feed_down(
     // from the main generator as in the sampling, so the result does not
     // depend on the number of threads.
     const long nev = static_cast<long>(input_particle_list->size());
-    const std::uint32_t stream_key_hi = ran_gen_ptr->rand_uint32();
-    const std::uint32_t stream_key_lo = ran_gen_ptr->rand_uint32();
-#pragma omp parallel
+    const auto stream_key_hi = streams ? 0 : ran_gen_ptr->rand_uint32();
+    const auto stream_key_lo = streams ? 0 : ran_gen_ptr->rand_uint32();
+#pragma omp parallel if (nev > 1)
     {
         vector<iSS_Hadron> queue;  // particles still to decay
         vector<iSS_Hadron> daughters;
 #pragma omp for schedule(dynamic)
         for (long ievent = 0; ievent < nev; ievent++) {
-            RandomUtil::Random ran(
-                stream_key_hi, stream_key_lo,
-                static_cast<std::uint32_t>(ievent));
+            const auto key_hi = streams
+                                    ? (*streams)[ievent].momentum.rand_uint32()
+                                    : stream_key_hi;
+            const auto key_lo = streams
+                                    ? (*streams)[ievent].momentum.rand_uint32()
+                                    : stream_key_lo;
+            RandomUtil::Random ran(key_hi, key_lo, streams ? 0 : ievent);
             vector<iSS_Hadron> &event = *(*input_particle_list)[ievent];
             // the event's particles move to the queue; stable ones come back
             // in the same order as before

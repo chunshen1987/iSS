@@ -23,6 +23,7 @@ def run(args, work, count=3):
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert f"UrQMD processed {count} samples" in result.stdout, result.stdout
+    assert f"Transporting batch of {count} samples" in result.stdout, result.stdout
     seeds = re.search(r"iSS random seed = (\d+), UrQMD transport seed = (\d+)",
                       result.stdout)
     assert seeds, result.stdout
@@ -82,6 +83,7 @@ with TemporaryDirectory() as workdir:
             "output_samples_into_files=1", "store_samples_in_memory=0",
             "use_UrQMD_format=1", "use_OSCAR_format=1", "use_binary_format=1",
             f"use_gzip_format={int(mode == 2)}",
+            f"perform_decays={int(mode in (2, 4))}",
         ]
         assert run(args, work) == (1, 1)
         assert not list(work.glob("fort.*"))

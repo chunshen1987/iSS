@@ -17,7 +17,7 @@ PARTICLE = struct.Struct("=i9f")
 END_TIME = 1000
 
 
-def run(work, *settings, count=2, seed=1):
+def run(work, *settings, count=3, seed=1, threads=2):
     args = [
         str(EXE), str(ROOT / "iSS_parameters.dat"), ".", "surface.dat",
         "hydro_mode=1", "regulateEOS=0", "include_deltaf_bulk=0",
@@ -32,11 +32,12 @@ def run(work, *settings, count=2, seed=1):
     ]
     result = subprocess.run(
         args, cwd=work, capture_output=True, text=True, timeout=120,
-        env=dict(os.environ, OMP_NUM_THREADS="2",
+        env=dict(os.environ, OMP_NUM_THREADS=str(threads),
                  ISS_SMASH_TABULATIONS=str(work / "tabulations")),
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert f"SMASH processed {count} samples" in result.stdout, result.stdout
+    assert f"Transporting batch of {count} samples" in result.stdout, result.stdout
     assert f"iSS random seed = 1, SMASH transport seed = {seed}" in result.stdout
     assert not list(work.glob("fort.*"))
     assert not list(work.glob("samples_*.dat"))
@@ -91,17 +92,22 @@ with TemporaryDirectory() as workdir:
         data = output.read_bytes()
         if gzip_output:
             data = gzip.decompress(data)
-            check_gzip(data, 2)
+            check_gzip(data, 3)
             lines = data.splitlines(keepends=True)
-            first = b"".join(lines[:1 + int(lines[0])])
+            second = 1 + int(lines[0])
+            prefix = b"".join(lines[:second + 1 + int(lines[second])])
         else:
-            check_binary(data, 2)
+            check_binary(data, 3)
             first_count, = COUNT.unpack_from(data)
-            first = data[:COUNT.size + first_count * PARTICLE.size]
+            second = COUNT.size + first_count * PARTICLE.size
+            second_count, = COUNT.unpack_from(data, second)
+            prefix = data[:second + COUNT.size + second_count * PARTICLE.size]
 
-        run(work, *settings, "perform_decays=1", count=1)
+        # The second event is sampled in a different sized group and, for
+        # mode 4, under a different OpenMP thread count.
+        run(work, *settings, "perform_decays=1", count=2, threads=1)
         repeated = output.read_bytes()
-        assert (gzip.decompress(repeated) if gzip_output else repeated) == first
+        assert (gzip.decompress(repeated) if gzip_output else repeated) == prefix
         output.unlink()
 
     run(work, "MC_sampling=4", "smash_seed=17", "use_binary_format=0", seed=17)
@@ -110,6 +116,6 @@ with TemporaryDirectory() as workdir:
     surface[4] = "0"
     (work / "surface.dat").write_text(" ".join(surface) + "\n")
     run(work, "MC_sampling=4")
-    assert (work / "particle_samples.bin").read_bytes() == struct.pack("=2i", 0, 0)
+    assert (work / "particle_samples.bin").read_bytes() == struct.pack("=3i", 0, 0, 0)
 
 print("SMASH streaming, output formats, and seed checks passed.")

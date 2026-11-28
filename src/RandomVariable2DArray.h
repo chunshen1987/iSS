@@ -22,6 +22,7 @@ class RandomVariable2DArray {
         double = 1e-30);
     ~RandomVariable2DArray();
     void sampleAccToInvCDF(long*, long*);
+    void sampleAccToInvCDF(long*, long*, RandomUtil::Random& ran) const;
     inline long idx_1d_to_2d_left(long);
     inline long idx_1d_to_2d_right(long);
     inline long idx_2d_to_1d(long, long);
