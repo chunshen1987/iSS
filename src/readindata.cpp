@@ -1,48 +1,52 @@
 // Copyright @ 2012 Chun Shen and Zhi Qiu
+#include "readindata.h"
+
 #include <stdlib.h>
 
 #include <array>
 #include <cctype>
+#include <cmath>
+#include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <limits>
 #include <sstream>
 #include <string>
 #include <vector>
-#include <fstream>
-#include <cmath>
-#include <iomanip>
 
-#include "data_struct.h"
-#include "readindata.h"
-#include "arsenal.h"
 #include "ParameterReader.h"
 #include "Table.h"
+#include "arsenal.h"
+#include "data_struct.h"
 
-using std::cout;
-using std::endl;
-using std::string;
-using std::ostringstream;
 using iSS_data::hbarC;
 using iSS_data::Vec4;
+using std::cout;
+using std::endl;
+using std::ostringstream;
+using std::string;
 
 namespace {
 constexpr int legacy_music_cell_columns = 34;
 constexpr int music_cell_columns = 36;
 constexpr int music_vorticity_columns = 38;
-}
+}  // namespace
 
-read_FOdata::read_FOdata(ParameterReader* paraRdr_in, string path,
-                         string table_path, string particle_table_path) :
-        path_(path), table_path_(table_path),
-        particle_table_path_(particle_table_path) {
+read_FOdata::read_FOdata(
+    ParameterReader *paraRdr_in, string path, string table_path,
+    string particle_table_path)
+    : path_(path),
+      table_path_(table_path),
+      particle_table_path_(particle_table_path) {
     paraRdr = paraRdr_in;
 
     mode = paraRdr->getVal("hydro_mode");
-    const double sampling_mode = paraRdr->exist("MC_sampling")
-        ? paraRdr->getVal("MC_sampling") : 0.;
+    const double sampling_mode =
+        paraRdr->exist("MC_sampling") ? paraRdr->getVal("MC_sampling") : 0.;
     keep_negative_flux_ = sampling_mode != 4
-        && (sampling_mode == 3 || (paraRdr->exist("calculate_vn")
-            && paraRdr->getVal("calculate_vn") == 1));
+                          && (sampling_mode == 3
+                              || (paraRdr->exist("calculate_vn")
+                                  && paraRdr->getVal("calculate_vn") == 1));
     turn_on_bulk = paraRdr->getVal("turn_on_bulk");
     turn_on_rhob = paraRdr->getVal("turn_on_rhob");
     turn_on_diff = paraRdr->getVal("turn_on_diff");
@@ -64,8 +68,7 @@ read_FOdata::read_FOdata(ParameterReader* paraRdr_in, string path,
         std::ifstream configuration(config_file.str().c_str());
         if (!configuration.is_open()) {
             messager << "read_FOdata::read_FOdata: "
-                     << "can not find configuration file "
-                     << config_file.str();
+                     << "can not find configuration file " << config_file.str();
             messager.flush("error");
             exit(1);
         }
@@ -106,8 +109,9 @@ read_FOdata::read_FOdata(ParameterReader* paraRdr_in, string path,
             messager.info("the hyper-surface includes baryon diffusion.");
         if (include_vorticity_ && !surface_in_binary_) {
             // only the binary readers fill vorticity_arr
-            messager.warning("vorticity arrays are only read from binary "
-                             "hyper-surfaces; ignoring output_vorticity.");
+            messager.warning(
+                "vorticity arrays are only read from binary "
+                "hyper-surfaces; ignoring output_vorticity.");
             include_vorticity_ = false;
         }
         if (include_vorticity_)
@@ -116,15 +120,14 @@ read_FOdata::read_FOdata(ParameterReader* paraRdr_in, string path,
     paraRdr->setVal("iEOS_MUSIC", iEOS_MUSIC_);
 
     if (paraRdr->getVal("calculate_polarization", 0) == 1
-            && !include_vorticity_) {
+        && !include_vorticity_) {
         messager.error("The surface does not contains vorticity arrays!");
         messager.error("Can not compute the spin polarization!");
         paraRdr->setVal("calculate_polarization", 0);
     }
 
     fluid_cell_size = music_cell_columns;
-    if (include_vorticity_)
-        fluid_cell_size += music_vorticity_columns;
+    if (include_vorticity_) fluid_cell_size += music_vorticity_columns;
 
     n_eta_skip = 0;
     const int afterburner_id = paraRdr->getVal("afterburner_type");
@@ -147,9 +150,9 @@ read_FOdata::read_FOdata(ParameterReader* paraRdr_in, string path,
 
     // only these EoS have a matching HRG table to regulate T and mu with:
     // 9, 91 (mu = 0), 12 (NEoS-B), 14 (NEoS-BQS) and 20 (4D NEoS)
-    const bool eos_has_HRG_table = (iEOS_MUSIC_ == 9 || iEOS_MUSIC_ == 91
-                                    || iEOS_MUSIC_ == 12 || iEOS_MUSIC_ == 14
-                                    || iEOS_MUSIC_ == 20);
+    const bool eos_has_HRG_table =
+        (iEOS_MUSIC_ == 9 || iEOS_MUSIC_ == 91 || iEOS_MUSIC_ == 12
+         || iEOS_MUSIC_ == 14 || iEOS_MUSIC_ == 20);
     if (paraRdr->getVal("regulateEOS", 0) == 1 && !eos_has_HRG_table) {
         messager << "regulateEOS = 1 is not supported for EOS_to_use = "
                  << iEOS_MUSIC_ << "; the surface is used as it is.";
@@ -160,10 +163,10 @@ read_FOdata::read_FOdata(ParameterReader* paraRdr_in, string path,
         if (iEOS_MUSIC_ == 20) {
             eos_4d_.initialize_eos();
             if (paraRdr->exist("MC_sampling")
-                    && paraRdr->getVal("MC_sampling") == 4
-                    && paraRdr->getVal("deltaf_max_ratio", 1.) > 0.
-                    && (paraRdr->getVal("include_deltaf_shear", 1) != 0
-                        || paraRdr->getVal("include_deltaf_bulk", 1) != 0)) {
+                && paraRdr->getVal("MC_sampling") == 4
+                && paraRdr->getVal("deltaf_max_ratio", 1.) > 0.
+                && (paraRdr->getVal("include_deltaf_shear", 1) != 0
+                    || paraRdr->getVal("include_deltaf_bulk", 1) != 0)) {
                 const int deltaf_kind = paraRdr->getVal("bulk_deltaf_kind", 20);
                 if (deltaf_kind == 21) {
                     eos_4d_.initialize_dfCoeffs(1);
@@ -179,7 +182,6 @@ read_FOdata::read_FOdata(ParameterReader* paraRdr_in, string path,
     }
 }
 
-
 int read_FOdata::get_number_of_freezeout_cells(std::string surfaceFilename) {
     int number_of_cells = 0;
     if (mode == 0) {  // outputs from VISH2+1
@@ -191,8 +193,8 @@ int read_FOdata::get_number_of_freezeout_cells(std::string surfaceFilename) {
         ostringstream surface_file;
         surface_file << path_ << "/" << surfaceFilename;
         if (surface_in_binary_) {
-            number_of_cells = get_number_of_lines_of_binary_surface_file(
-                                                        surface_file.str());
+            number_of_cells =
+                get_number_of_lines_of_binary_surface_file(surface_file.str());
             n_eta_skip = 1;
         } else {
             // Count cells on the first eta slice without assuming every row
@@ -210,7 +212,7 @@ int read_FOdata::get_number_of_freezeout_cells(std::string surfaceFilename) {
                 number_of_rows++;
             }
             if (number_of_cells > 0) {
-                n_eta_skip = number_of_rows/number_of_cells;
+                n_eta_skip = number_of_rows / number_of_cells;
             }
         }
     } else if (mode == 2) {  // outputs from MUSIC full (3+1)-d
@@ -219,7 +221,7 @@ int read_FOdata::get_number_of_freezeout_cells(std::string surfaceFilename) {
         surface_filename << path_ << "/" << surfaceFilename;
         if (surface_in_binary_) {
             number_of_cells = get_number_of_lines_of_binary_surface_file(
-                                                    surface_filename.str());
+                surface_filename.str());
         } else {
             std::string temp_line;
             std::ifstream surface_file(surface_filename.str().c_str());
@@ -235,13 +237,14 @@ int read_FOdata::get_number_of_freezeout_cells(std::string surfaceFilename) {
         Table block_file(surface_file.str().c_str());
         number_of_cells = block_file.getNumberOfRows();
     }
-    return(number_of_cells);
+    return (number_of_cells);
 }
 
-
 int read_FOdata::get_number_of_lines_of_binary_surface_file(string filename) {
-    const double declared_columns = paraRdr->exist("music_binary_surface_columns")
-        ? paraRdr->getVal("music_binary_surface_columns") : 0;
+    const double declared_columns =
+        paraRdr->exist("music_binary_surface_columns")
+            ? paraRdr->getVal("music_binary_surface_columns")
+            : 0;
     if (declared_columns != 0 && declared_columns != music_cell_columns) {
         messager << "music_binary_surface_columns must be 0 (automatic) or "
                  << music_cell_columns << " (includes nQ and nS)";
@@ -258,16 +261,18 @@ int read_FOdata::get_number_of_lines_of_binary_surface_file(string filename) {
         exit(1);
     }
 
-    const std::streamoff record_bytes = fluid_cell_size*sizeof(float);
-    const int legacy_columns = legacy_music_cell_columns
+    const std::streamoff record_bytes = fluid_cell_size * sizeof(float);
+    const int legacy_columns =
+        legacy_music_cell_columns
         + (include_vorticity_ ? music_vorticity_columns : 0);
-    const std::streamoff legacy_record_bytes = legacy_columns*sizeof(float);
+    const std::streamoff legacy_record_bytes = legacy_columns * sizeof(float);
     const bool fits_legacy = size > 0 && size % legacy_record_bytes == 0;
     if (size == 0 || size % record_bytes != 0) {
         if (fits_legacy) {
-            messager << "MUSIC binary surface " << filename
-                     << " matches the legacy " << legacy_columns
-                     << "-float record size. Use a surface written with nQ and nS.";
+            messager
+                << "MUSIC binary surface " << filename << " matches the legacy "
+                << legacy_columns
+                << "-float record size. Use a surface written with nQ and nS.";
         } else {
             messager << "Invalid MUSIC binary surface " << filename << ": "
                      << size << " bytes, expected whole " << record_bytes
@@ -285,7 +290,7 @@ int read_FOdata::get_number_of_lines_of_binary_surface_file(string filename) {
         messager.flush("error");
         exit(1);
     }
-    const std::streamoff number_of_cells = size/record_bytes;
+    const std::streamoff number_of_cells = size / record_bytes;
     if (number_of_cells > std::numeric_limits<int>::max()) {
         messager << "Too many cells in MUSIC binary surface " << filename
                  << ": " << number_of_cells;
@@ -295,34 +300,32 @@ int read_FOdata::get_number_of_lines_of_binary_surface_file(string filename) {
     return static_cast<int>(number_of_cells);
 }
 
-
-void read_FOdata::read_in_freeze_out_data(std::vector<FO_surf> &surf_ptr,
-                                          std::string surface_filename) {
+void read_FOdata::read_in_freeze_out_data(
+    std::vector<FO_surf> &surf_ptr, std::string surface_filename) {
     int ncells = get_number_of_freezeout_cells(surface_filename);
-    messager << "total number of cells: " <<  ncells;
+    messager << "total number of cells: " << ncells;
     messager.flush("info");
-    if (mode == 0)         // VISH2+1 outputs
+    if (mode == 0)  // VISH2+1 outputs
         read_FOsurfdat_VISH2p1(surf_ptr);
-    else if (mode == 1)    // MUSIC boost invariant outputs
+    else if (mode == 1)  // MUSIC boost invariant outputs
         read_FOsurfdat_MUSIC_boost_invariant(surf_ptr, surface_filename);
-    else if (mode == 2)    // MUSIC full (3+1)-d outputs
+    else if (mode == 2)  // MUSIC full (3+1)-d outputs
         read_FOsurfdat_MUSIC(surf_ptr, surface_filename);
-    else if (mode == 10)   // MUSIC boost invariant outputs
+    else if (mode == 10)  // MUSIC boost invariant outputs
         read_FOsurfdat_hydro_analysis_boost_invariant(surf_ptr);
     regulate_surface_cells(surf_ptr);
 }
-
 
 void read_FOdata::read_in_chemical_potentials(
     std::vector<FO_surf> &surf_ptr, std::vector<particle_info> &particle_ptr) {
     int Nparticle = 0;
     int N_stableparticle = 0;
     Table mu_table;
-    if (mode == 0) {      // VISH2+1 output
+    if (mode == 0) {  // VISH2+1 output
         std::ifstream particletable(table_path_ + "/EOS_particletable.dat");
         particletable >> N_stableparticle;
         particletable.close();
-    } else if (mode == 1 || mode == 2) {   // music output
+    } else if (mode == 1 || mode == 2) {  // music output
         // determine the type of the EOS
         ostringstream config_file;
         config_file << path_ << "/music_input";
@@ -340,7 +343,7 @@ void read_FOdata::read_in_chemical_potentials(
         }
         configuration.close();
         std::ifstream particletable;
-        if (iEOS_MUSIC_ <= 2) {         // ideal-gas, EOS-Q, and s95p-v1
+        if (iEOS_MUSIC_ <= 2) {  // ideal-gas, EOS-Q, and s95p-v1
             N_stableparticle = 0;
         } else if (iEOS_MUSIC_ == 3) {  // s95p-v1-PCE150
             particletable.open(
@@ -366,28 +369,28 @@ void read_FOdata::read_in_chemical_potentials(
                 + "/EOS_tables/s95p-v0-PCE165/EOS_particletable.dat");
             particletable >> N_stableparticle;
             particletable.close();
-        } else if (iEOS_MUSIC_ == 7) {        // s95p-v1.2 for UrQMD
+        } else if (iEOS_MUSIC_ == 7) {  // s95p-v1.2 for UrQMD
             N_stableparticle = 0;
-        } else if (iEOS_MUSIC_ == 8) {        // WB
+        } else if (iEOS_MUSIC_ == 8) {  // WB
             N_stableparticle = 0;
-        } else if (iEOS_MUSIC_ == 9) {        // hotQCD + HRG(UrQMD)
+        } else if (iEOS_MUSIC_ == 9) {  // hotQCD + HRG(UrQMD)
             N_stableparticle = 0;
-        } else if (iEOS_MUSIC_ == 91) {       // hotQCD + HRG(SMASH)
+        } else if (iEOS_MUSIC_ == 91) {  // hotQCD + HRG(SMASH)
             N_stableparticle = 0;
-        } else if (iEOS_MUSIC_ >= 10 && iEOS_MUSIC_ <=15) {   // NEoS
+        } else if (iEOS_MUSIC_ >= 10 && iEOS_MUSIC_ <= 15) {  // NEoS
             N_stableparticle = 0;
-        } else if (iEOS_MUSIC_ == 17) {       // BEST
+        } else if (iEOS_MUSIC_ == 17) {  // BEST
             N_stableparticle = 0;
-        } else if (iEOS_MUSIC_ == 20) {       // 4D NEoS (HRG4D)
+        } else if (iEOS_MUSIC_ == 20) {  // 4D NEoS (HRG4D)
             N_stableparticle = 0;
-        } else if (iEOS_MUSIC_ == 42) {       // EoS Generator
+        } else if (iEOS_MUSIC_ == 42) {  // EoS Generator
             N_stableparticle = 0;
         } else {
             messager << "invalid iEOS_MUSIC_: " << iEOS_MUSIC_;
             messager.flush("error");
             exit(-1);
         }
-    } else if (mode == 10) {     // hydro_analysis output
+    } else if (mode == 10) {  // hydro_analysis output
         std::ifstream particletable(table_path_ + "/EOS_particletable.dat");
         particletable >> N_stableparticle;
         particletable.close();
@@ -402,32 +405,30 @@ void read_FOdata::read_in_chemical_potentials(
         messager.info(" -- EOS is partially chemical equilibrium ");
         flag_PCE_ = 1;
         int FO_length = surf_ptr.size();
-        double** particle_mu = new double* [N_stableparticle];
+        double **particle_mu = new double *[N_stableparticle];
         for (int i = 0; i < N_stableparticle; i++)
             particle_mu[i] = new double[FO_length];
 
         if (mode == 0) {
             read_decdat_mu(FO_length, N_stableparticle, particle_mu);
         } else if (mode == 1 || mode == 2) {
-            read_chemical_potentials_music(FO_length, surf_ptr,
-                                           N_stableparticle, particle_mu);
+            read_chemical_potentials_music(
+                FO_length, surf_ptr, N_stableparticle, particle_mu);
         }
 
-        calculate_particle_mu_PCE(Nparticle, surf_ptr, FO_length,
-                                  particle_ptr, particle_mu);
-        for (int i = 0; i < N_stableparticle; i++)
-            delete [] particle_mu[i];
-        delete [] particle_mu;
+        calculate_particle_mu_PCE(
+            Nparticle, surf_ptr, FO_length, particle_ptr, particle_mu);
+        for (int i = 0; i < N_stableparticle; i++) delete[] particle_mu[i];
+        delete[] particle_mu;
     } else {
         messager.info(" -- EOS is chemical equilibrium. ");
         flag_PCE_ = 0;
     }
 }
 
-
 void read_FOdata::read_decdat(std::vector<FO_surf> &surf_ptr) {
     double temp, temp_vx, temp_vy;
-    cout <<" -- Read in information on freeze out surface...";
+    cout << " -- Read in information on freeze out surface...";
     ostringstream decdat_stream;
     decdat_stream << path_ << "/decdat2.dat";
     std::ifstream decdat(decdat_stream.str().c_str());
@@ -450,9 +451,9 @@ void read_FOdata::read_decdat(std::vector<FO_surf> &surf_ptr) {
 
         ss >> temp_vx;
         ss >> temp_vy;
-        surf_elem.u0 = 1./sqrt(1. - temp_vx*temp_vx - temp_vy*temp_vy);
-        surf_elem.u1 = surf_elem.u0*temp_vx;
-        surf_elem.u2 = surf_elem.u0*temp_vy;
+        surf_elem.u0 = 1. / sqrt(1. - temp_vx * temp_vx - temp_vy * temp_vy);
+        surf_elem.u1 = surf_elem.u0 * temp_vx;
+        surf_elem.u2 = surf_elem.u0 * temp_vy;
         surf_elem.u3 = 0.0;
 
         ss >> surf_elem.Edec;
@@ -494,15 +495,14 @@ void read_FOdata::read_decdat(std::vector<FO_surf> &surf_ptr) {
     cout << "done" << endl;
 }
 
-
 void read_FOdata::read_surfdat(std::vector<FO_surf> &surf_ptr) {
-    cout<<" -- Read spatial positions of freeze out surface...";
+    cout << " -- Read spatial positions of freeze out surface...";
     ostringstream surfdat_stream;
     double dummy;
     char rest_dummy[512];
     surfdat_stream << path_ << "/surface.dat";
     std::ifstream surfdat(surfdat_stream.str().c_str());
-    for (auto &surf_i: surf_ptr) {
+    for (auto &surf_i : surf_ptr) {
         surfdat >> dummy >> dummy;
         surfdat >> surf_i.xpt;
         surfdat >> surf_i.ypt;
@@ -512,7 +512,6 @@ void read_FOdata::read_surfdat(std::vector<FO_surf> &surf_ptr) {
     cout << "done" << endl;
 }
 
-
 void read_FOdata::read_FOsurfdat_VISH2p1(std::vector<FO_surf> &surf_ptr) {
     cout << " -- Loading the decoupling data from VISH2+1 ...." << endl;
     // read the data arrays for the decoupling information
@@ -521,16 +520,15 @@ void read_FOdata::read_FOsurfdat_VISH2p1(std::vector<FO_surf> &surf_ptr) {
     read_surfdat(surf_ptr);
 }
 
-
 bool read_FOdata::read_MUSIC_text_cell(
-        std::istream &surface, const string &filename, long &line_number,
-        FO_surf &cell) {
+    std::istream &surface, const string &filename, long &line_number,
+    FO_surf &cell) {
     const bool has_bulk = turn_on_bulk == 1;
     const bool has_baryon = turn_on_rhob == 1;
     const bool has_charges = has_baryon && iEOS_MUSIC_ == 20;
     const bool has_diffusion = turn_on_diff == 1;
-    const int expected_columns = (28 + has_bulk + has_baryon
-                                  + 2*has_charges + 4*has_diffusion);
+    const int expected_columns =
+        (28 + has_bulk + has_baryon + 2 * has_charges + 4 * has_diffusion);
 
     string line;
     while (std::getline(surface, line)) {
@@ -543,16 +541,16 @@ bool read_FOdata::read_MUSIC_text_cell(
         for (; column < expected_columns; ++column) {
             if (!(row >> values[column])) break;
             const int next = row.peek();
-            if (next != std::char_traits<char>::eof()
-                    && !std::isspace(next)) break;
+            if (next != std::char_traits<char>::eof() && !std::isspace(next))
+                break;
         }
         // A value ending at EOF is valid, including when the file has no
         // newline after the last cell.
         if (!row.eof()) row >> std::ws;
         if (column != expected_columns || !row.eof()) {
-            messager << "Invalid MUSIC text surface " << filename
-                     << " at line " << line_number << ": expected "
-                     << expected_columns << " numeric columns";
+            messager << "Invalid MUSIC text surface " << filename << " at line "
+                     << line_number << ": expected " << expected_columns
+                     << " numeric columns";
             if (has_charges) {
                 messager << " (EOS_to_use = 20 requires nQ and nS after nB)";
             }
@@ -570,31 +568,31 @@ bool read_FOdata::read_MUSIC_text_cell(
         cell.da1 = values[5];
         cell.da2 = values[6];
         cell.da3 = values[7];
-        cell.u0  = values[8];
-        cell.u1  = values[9];
-        cell.u2  = values[10];
-        cell.u3  = values[11];
+        cell.u0 = values[8];
+        cell.u1 = values[9];
+        cell.u2 = values[10];
+        cell.u3 = values[11];
 
-        cell.Edec = values[12]*hbarC;
-        cell.Tdec = values[13]*hbarC;
-        cell.muB  = values[14]*hbarC;
-        cell.muS  = values[15]*hbarC;
-        cell.muQ  = values[16]*hbarC;
-        cell.Pdec = values[17]*cell.Tdec - cell.Edec;
+        cell.Edec = values[12] * hbarC;
+        cell.Tdec = values[13] * hbarC;
+        cell.muB = values[14] * hbarC;
+        cell.muS = values[15] * hbarC;
+        cell.muQ = values[16] * hbarC;
+        cell.Pdec = values[17] * cell.Tdec - cell.Edec;
 
-        cell.pi00 = values[18]*hbarC;
-        cell.pi01 = values[19]*hbarC;
-        cell.pi02 = values[20]*hbarC;
-        cell.pi03 = values[21]*hbarC;
-        cell.pi11 = values[22]*hbarC;
-        cell.pi12 = values[23]*hbarC;
-        cell.pi13 = values[24]*hbarC;
-        cell.pi22 = values[25]*hbarC;
-        cell.pi23 = values[26]*hbarC;
-        cell.pi33 = values[27]*hbarC;
+        cell.pi00 = values[18] * hbarC;
+        cell.pi01 = values[19] * hbarC;
+        cell.pi02 = values[20] * hbarC;
+        cell.pi03 = values[21] * hbarC;
+        cell.pi11 = values[22] * hbarC;
+        cell.pi12 = values[23] * hbarC;
+        cell.pi13 = values[24] * hbarC;
+        cell.pi22 = values[25] * hbarC;
+        cell.pi23 = values[26] * hbarC;
+        cell.pi33 = values[27] * hbarC;
 
         column = 28;
-        cell.bulkPi = has_bulk ? values[column++]*hbarC : 0.;
+        cell.bulkPi = has_bulk ? values[column++] * hbarC : 0.;
         cell.Bn = has_baryon ? values[column++] : 0.;
         cell.Qn = has_charges ? values[column++] : 0.;
         cell.Sn = has_charges ? values[column++] : 0.;
@@ -613,9 +611,8 @@ bool read_FOdata::read_MUSIC_text_cell(
     return false;
 }
 
-
 void read_FOdata::read_FOsurfdat_MUSIC_boost_invariant(
-                std::vector<FO_surf> &surf_ptr, std::string surface_filename) {
+    std::vector<FO_surf> &surf_ptr, std::string surface_filename) {
     cout << " -- Read spatial positions of freeze out surface from MUSIC "
          << "(boost-invariant) ...";
     ostringstream surfdat_stream;
@@ -628,8 +625,7 @@ void read_FOdata::read_FOsurfdat_MUSIC_boost_invariant(
         surfdat.open(filename);
     }
     if (!surfdat.good()) {
-        cout << "[Error] Surface file is not found! " << filename
-             << endl;
+        cout << "[Error] Surface file is not found! " << filename << endl;
         exit(1);
     }
     long n_negative_flux = 0;
@@ -639,8 +635,10 @@ void read_FOdata::read_FOsurfdat_MUSIC_boost_invariant(
     while (true) {
         FO_surf surf_elem;
         if (surface_in_binary_) {
-            if (!surfdat.read(reinterpret_cast<char*>(array_loc.data()),
-                              array_loc.size()*sizeof(float))) break;
+            if (!surfdat.read(
+                    reinterpret_cast<char *>(array_loc.data()),
+                    array_loc.size() * sizeof(float)))
+                break;
             surf_elem.tau = array_loc[0];
             surf_elem.xpt = array_loc[1];
             surf_elem.ypt = array_loc[2];
@@ -651,45 +649,46 @@ void read_FOdata::read_FOsurfdat_MUSIC_boost_invariant(
             surf_elem.da1 = array_loc[5];
             surf_elem.da2 = array_loc[6];
             surf_elem.da3 = 0.0;
-            surf_elem.u0  = array_loc[8];
-            surf_elem.u1  = array_loc[9];
-            surf_elem.u2  = array_loc[10];
-            surf_elem.u3  = array_loc[11];
+            surf_elem.u0 = array_loc[8];
+            surf_elem.u1 = array_loc[9];
+            surf_elem.u2 = array_loc[10];
+            surf_elem.u3 = array_loc[11];
 
-            surf_elem.Edec = array_loc[12]*hbarC;
-            surf_elem.Tdec = array_loc[13]*hbarC;
-            surf_elem.muB  = array_loc[14]*hbarC;
-            surf_elem.muS  = array_loc[15]*hbarC;
-            surf_elem.muQ  = array_loc[16]*hbarC;
-            surf_elem.Pdec = array_loc[17]*surf_elem.Tdec - surf_elem.Edec;
+            surf_elem.Edec = array_loc[12] * hbarC;
+            surf_elem.Tdec = array_loc[13] * hbarC;
+            surf_elem.muB = array_loc[14] * hbarC;
+            surf_elem.muS = array_loc[15] * hbarC;
+            surf_elem.muQ = array_loc[16] * hbarC;
+            surf_elem.Pdec = array_loc[17] * surf_elem.Tdec - surf_elem.Edec;
 
-            surf_elem.pi00 = array_loc[18]*hbarC;  // GeV/fm^3
-            surf_elem.pi01 = array_loc[19]*hbarC;  // GeV/fm^3
-            surf_elem.pi02 = array_loc[20]*hbarC;  // GeV/fm^3
-            surf_elem.pi03 = array_loc[21]*hbarC;  // GeV/fm^3
-            surf_elem.pi11 = array_loc[22]*hbarC;  // GeV/fm^3
-            surf_elem.pi12 = array_loc[23]*hbarC;  // GeV/fm^3
-            surf_elem.pi13 = array_loc[24]*hbarC;  // GeV/fm^3
-            surf_elem.pi22 = array_loc[25]*hbarC;  // GeV/fm^3
-            surf_elem.pi23 = array_loc[26]*hbarC;  // GeV/fm^3
-            surf_elem.pi33 = array_loc[27]*hbarC;  // GeV/fm^3
+            surf_elem.pi00 = array_loc[18] * hbarC;  // GeV/fm^3
+            surf_elem.pi01 = array_loc[19] * hbarC;  // GeV/fm^3
+            surf_elem.pi02 = array_loc[20] * hbarC;  // GeV/fm^3
+            surf_elem.pi03 = array_loc[21] * hbarC;  // GeV/fm^3
+            surf_elem.pi11 = array_loc[22] * hbarC;  // GeV/fm^3
+            surf_elem.pi12 = array_loc[23] * hbarC;  // GeV/fm^3
+            surf_elem.pi13 = array_loc[24] * hbarC;  // GeV/fm^3
+            surf_elem.pi22 = array_loc[25] * hbarC;  // GeV/fm^3
+            surf_elem.pi23 = array_loc[26] * hbarC;  // GeV/fm^3
+            surf_elem.pi33 = array_loc[27] * hbarC;  // GeV/fm^3
 
-            surf_elem.bulkPi = array_loc[28]*hbarC;   // GeV/fm^3
+            surf_elem.bulkPi = array_loc[28] * hbarC;  // GeV/fm^3
 
-            surf_elem.Bn   = array_loc[29];             // 1/fm^3
-            surf_elem.Qn   = array_loc[30];             // 1/fm^3
-            surf_elem.Sn   = array_loc[31];             // 1/fm^3
+            surf_elem.Bn = array_loc[29];  // 1/fm^3
+            surf_elem.Qn = array_loc[30];  // 1/fm^3
+            surf_elem.Sn = array_loc[31];  // 1/fm^3
             surf_elem.qmu0 = array_loc[32];
             surf_elem.qmu1 = array_loc[33];
             surf_elem.qmu2 = array_loc[34];
             surf_elem.qmu3 = array_loc[35];
             if (include_vorticity_) {
                 for (int ii = 0; ii < 38; ii++)
-                    surf_elem.vorticity_arr.push_back(array_loc[36+ii]);
+                    surf_elem.vorticity_arr.push_back(array_loc[36 + ii]);
             }
         } else {
-            if (!read_MUSIC_text_cell(surfdat, filename,
-                                      line_number, surf_elem)) break;
+            if (!read_MUSIC_text_cell(
+                    surfdat, filename, line_number, surf_elem))
+                break;
             surf_elem.eta = 0.;
             surf_elem.cosh_eta = 1.;
             surf_elem.sinh_eta = 0.;
@@ -718,15 +717,14 @@ void read_FOdata::read_FOsurfdat_MUSIC_boost_invariant(
     cout << "done" << endl;
     if (n_negative_flux > 0) {
         messager << "dropped " << n_negative_flux << " cells with u.dsigma < 0 "
-                 << "(" << 100.*flux_negative/flux_total
+                 << "(" << 100. * flux_negative / flux_total
                  << "% of the total |u.dsigma|)";
         messager.flush("warning");
     }
 }
 
-
 void read_FOdata::read_FOsurfdat_hydro_analysis_boost_invariant(
-                                        std::vector<FO_surf> &surf_ptr) {
+    std::vector<FO_surf> &surf_ptr) {
     cout << " -- Read spatial positions of freeze out surface from "
          << "hydro_analysis (boost-invariant) ...";
     ostringstream surfdat_stream;
@@ -735,7 +733,7 @@ void read_FOdata::read_FOsurfdat_hydro_analysis_boost_invariant(
     double temp_vx, temp_vy;
     surfdat_stream << path_ << "/hyper_surface_2+1d.dat";
     std::ifstream surfdat(surfdat_stream.str().c_str());
-    getline(surfdat, input, '\n' );
+    getline(surfdat, input, '\n');
     while (!surfdat.eof()) {
         std::stringstream ss(input);
         ss >> temp_tau >> temp_xpt >> temp_ypt;
@@ -762,9 +760,9 @@ void read_FOdata::read_FOsurfdat_hydro_analysis_boost_invariant(
         // flow velocity
         ss >> temp_vx >> temp_vy;
 
-        surf_elem.u0 = 1./sqrt(1. - temp_vx*temp_vx - temp_vy*temp_vy);
-        surf_elem.u1 = surf_elem.u0*temp_vx;
-        surf_elem.u2 = surf_elem.u0*temp_vy;
+        surf_elem.u0 = 1. / sqrt(1. - temp_vx * temp_vx - temp_vy * temp_vy);
+        surf_elem.u1 = surf_elem.u0 * temp_vx;
+        surf_elem.u2 = surf_elem.u0 * temp_vy;
         surf_elem.u3 = 0.0;
 
         surf_elem.Edec = 0.0;
@@ -796,16 +794,15 @@ void read_FOdata::read_FOsurfdat_hydro_analysis_boost_invariant(
 
         surf_ptr.push_back(surf_elem);
 
-        getline(surfdat, input, '\n' );
+        getline(surfdat, input, '\n');
     }
     surfdat.close();
 
     cout << "done" << endl;
 }
 
-
-void read_FOdata::read_FOsurfdat_MUSIC(std::vector<FO_surf> &surf_ptr,
-                                       std::string surface_filename) {
+void read_FOdata::read_FOsurfdat_MUSIC(
+    std::vector<FO_surf> &surf_ptr, std::string surface_filename) {
     cout << " -- Read spatial positions of freeze out surface from MUSIC...";
     ostringstream surfdat_stream;
     surfdat_stream << path_ << "/" << surface_filename;
@@ -817,8 +814,7 @@ void read_FOdata::read_FOsurfdat_MUSIC(std::vector<FO_surf> &surf_ptr,
         surfdat.open(filename);
     }
     if (!surfdat.good()) {
-        cout << "[Error] Surface file is not found! " << filename
-             << endl;
+        cout << "[Error] Surface file is not found! " << filename << endl;
         exit(1);
     }
     long n_negative_flux = 0;
@@ -828,8 +824,10 @@ void read_FOdata::read_FOsurfdat_MUSIC(std::vector<FO_surf> &surf_ptr,
     while (true) {
         FO_surf surf_elem;
         if (surface_in_binary_) {
-            if (!surfdat.read(reinterpret_cast<char*>(array_loc.data()),
-                              array_loc.size()*sizeof(float))) break;
+            if (!surfdat.read(
+                    reinterpret_cast<char *>(array_loc.data()),
+                    array_loc.size() * sizeof(float)))
+                break;
             surf_elem.tau = array_loc[0];
             surf_elem.xpt = array_loc[1];
             surf_elem.ypt = array_loc[2];
@@ -840,45 +838,46 @@ void read_FOdata::read_FOsurfdat_MUSIC(std::vector<FO_surf> &surf_ptr,
             surf_elem.da1 = array_loc[5];
             surf_elem.da2 = array_loc[6];
             surf_elem.da3 = array_loc[7];
-            surf_elem.u0  = array_loc[8];
-            surf_elem.u1  = array_loc[9];
-            surf_elem.u2  = array_loc[10];
-            surf_elem.u3  = array_loc[11];
+            surf_elem.u0 = array_loc[8];
+            surf_elem.u1 = array_loc[9];
+            surf_elem.u2 = array_loc[10];
+            surf_elem.u3 = array_loc[11];
 
-            surf_elem.Edec = array_loc[12]*hbarC;
-            surf_elem.Tdec = array_loc[13]*hbarC;
-            surf_elem.muB  = array_loc[14]*hbarC;
-            surf_elem.muS  = array_loc[15]*hbarC;
-            surf_elem.muQ  = array_loc[16]*hbarC;
-            surf_elem.Pdec = array_loc[17]*surf_elem.Tdec - surf_elem.Edec;
+            surf_elem.Edec = array_loc[12] * hbarC;
+            surf_elem.Tdec = array_loc[13] * hbarC;
+            surf_elem.muB = array_loc[14] * hbarC;
+            surf_elem.muS = array_loc[15] * hbarC;
+            surf_elem.muQ = array_loc[16] * hbarC;
+            surf_elem.Pdec = array_loc[17] * surf_elem.Tdec - surf_elem.Edec;
 
-            surf_elem.pi00 = array_loc[18]*hbarC;  // GeV/fm^3
-            surf_elem.pi01 = array_loc[19]*hbarC;  // GeV/fm^3
-            surf_elem.pi02 = array_loc[20]*hbarC;  // GeV/fm^3
-            surf_elem.pi03 = array_loc[21]*hbarC;  // GeV/fm^3
-            surf_elem.pi11 = array_loc[22]*hbarC;  // GeV/fm^3
-            surf_elem.pi12 = array_loc[23]*hbarC;  // GeV/fm^3
-            surf_elem.pi13 = array_loc[24]*hbarC;  // GeV/fm^3
-            surf_elem.pi22 = array_loc[25]*hbarC;  // GeV/fm^3
-            surf_elem.pi23 = array_loc[26]*hbarC;  // GeV/fm^3
-            surf_elem.pi33 = array_loc[27]*hbarC;  // GeV/fm^3
+            surf_elem.pi00 = array_loc[18] * hbarC;  // GeV/fm^3
+            surf_elem.pi01 = array_loc[19] * hbarC;  // GeV/fm^3
+            surf_elem.pi02 = array_loc[20] * hbarC;  // GeV/fm^3
+            surf_elem.pi03 = array_loc[21] * hbarC;  // GeV/fm^3
+            surf_elem.pi11 = array_loc[22] * hbarC;  // GeV/fm^3
+            surf_elem.pi12 = array_loc[23] * hbarC;  // GeV/fm^3
+            surf_elem.pi13 = array_loc[24] * hbarC;  // GeV/fm^3
+            surf_elem.pi22 = array_loc[25] * hbarC;  // GeV/fm^3
+            surf_elem.pi23 = array_loc[26] * hbarC;  // GeV/fm^3
+            surf_elem.pi33 = array_loc[27] * hbarC;  // GeV/fm^3
 
-            surf_elem.bulkPi = array_loc[28]*hbarC;   // GeV/fm^3
+            surf_elem.bulkPi = array_loc[28] * hbarC;  // GeV/fm^3
 
-            surf_elem.Bn   = array_loc[29];             // 1/fm^3
-            surf_elem.Qn   = array_loc[30];             // 1/fm^3
-            surf_elem.Sn   = array_loc[31];             // 1/fm^3
+            surf_elem.Bn = array_loc[29];  // 1/fm^3
+            surf_elem.Qn = array_loc[30];  // 1/fm^3
+            surf_elem.Sn = array_loc[31];  // 1/fm^3
             surf_elem.qmu0 = array_loc[32];
             surf_elem.qmu1 = array_loc[33];
             surf_elem.qmu2 = array_loc[34];
             surf_elem.qmu3 = array_loc[35];
             if (include_vorticity_) {
                 for (int ii = 0; ii < 38; ii++)
-                    surf_elem.vorticity_arr.push_back(array_loc[36+ii]);
+                    surf_elem.vorticity_arr.push_back(array_loc[36 + ii]);
             }
         } else {
-            if (!read_MUSIC_text_cell(surfdat, filename,
-                                      line_number, surf_elem)) break;
+            if (!read_MUSIC_text_cell(
+                    surfdat, filename, line_number, surf_elem))
+                break;
         }
 
         const double u_dot_dsigma = iSS_data::surface_flux(surf_elem);
@@ -903,12 +902,11 @@ void read_FOdata::read_FOsurfdat_MUSIC(std::vector<FO_surf> &surf_ptr,
     cout << "done" << endl;
     if (n_negative_flux > 0) {
         messager << "dropped " << n_negative_flux << " cells with u.dsigma < 0 "
-                 << "(" << 100.*flux_negative/flux_total
+                 << "(" << 100. * flux_negative / flux_total
                  << "% of the total |u.dsigma|)";
         messager.flush("warning");
     }
 }
-
 
 void read_FOdata::regulate_surface_cells(std::vector<FO_surf> &surf_ptr) {
     if (regulateEOS_) {
@@ -919,56 +917,57 @@ void read_FOdata::regulate_surface_cells(std::vector<FO_surf> &surf_ptr) {
     // and the warnings are printed after the loop, in cell order.
     const long number_of_cells = static_cast<long>(surf_ptr.size());
     std::vector<char> out_of_range(surf_ptr.size(), 0);
-    #pragma omp parallel for schedule(static)
+#pragma omp parallel for schedule(static)
     for (long icell = 0; icell < number_of_cells; icell++) {
         auto &surf_i = surf_ptr[icell];
         double pi_init[4][4];
         double pi_reg[4][4];
         double u_flow[4];
         if (regulateEOS_) {
-            std::vector<float> eosVar;    // {P, T, muB, muS, muQ}
+            std::vector<float> eosVar;  // {P, T, muB, muS, muQ}
             std::vector<double> visCoefficients;
             int status = -1;
             if (iEOS_MUSIC_ == 20) {
                 eos_4d_.getThermalVariablesAndDeltafCoeffs(
-                    surf_i.Edec, surf_i.Bn, surf_i.Qn, surf_i.Sn,
-                    eosVar, visCoefficients);
+                    surf_i.Edec, surf_i.Bn, surf_i.Qn, surf_i.Sn, eosVar,
+                    visCoefficients);
                 status = 0;
             } else {
                 status = getValuesFromHRGEOS(
-                        surf_i.Edec, std::abs(surf_i.Bn), eosVar);
+                    surf_i.Edec, std::abs(surf_i.Bn), eosVar);
                 if (status != 0) out_of_range[icell] = 1;
                 if (surf_i.Bn < 0.) {
-                    eosVar[2] = - eosVar[2];
-                    eosVar[3] = - eosVar[3];
-                    eosVar[4] = - eosVar[4];
+                    eosVar[2] = -eosVar[2];
+                    eosVar[3] = -eosVar[3];
+                    eosVar[4] = -eosVar[4];
                 }
             }
-            if (status == 0) {      // success
-                //cout << "check: Tdec = " << surf_i.Tdec << " GeV, "
-                //     << eosVar[1] << " GeV, muB = " << surf_i.muB << " GeV, "
-                //     << eosVar[2] << " GeV, muS = " << surf_i.muS << " GeV, "
-                //     << eosVar[3] << " GeV, muQ = " << surf_i.muQ << " GeV, "
-                //     << eosVar[4] << " GeV" << endl;
-                //cout << "check: P = " << surf_i.Pdec << " GeV/fm^3, "
-                //     << eosVar[0] << " GeV/fm^3." << endl;
+            if (status == 0) {  // success
+                // cout << "check: Tdec = " << surf_i.Tdec << " GeV, "
+                //      << eosVar[1] << " GeV, muB = " << surf_i.muB << " GeV, "
+                //      << eosVar[2] << " GeV, muS = " << surf_i.muS << " GeV, "
+                //      << eosVar[3] << " GeV, muQ = " << surf_i.muQ << " GeV, "
+                //      << eosVar[4] << " GeV" << endl;
+                // cout << "check: P = " << surf_i.Pdec << " GeV/fm^3, "
+                //      << eosVar[0] << " GeV/fm^3." << endl;
                 surf_i.Tdec = eosVar[1];
-                surf_i.muB  = eosVar[2];
-                surf_i.muS  = eosVar[3];
-                surf_i.muQ  = eosVar[4];
+                surf_i.muB = eosVar[2];
+                surf_i.muS = eosVar[3];
+                surf_i.muQ = eosVar[4];
                 // I don't want to introduce artificial bulk Pi to ensure
                 // the trace of Tmunu is continuious here.
-                //surf_i.bulkPi = surf_i.bulkPi + surf_i.Pdec - eosVar[0];
+                // surf_i.bulkPi = surf_i.bulkPi + surf_i.Pdec - eosVar[0];
                 surf_i.Pdec = eosVar[0];
                 surf_i.visCoeffs = visCoefficients;
             }
         }
-        surf_i.u0 = sqrt(1. + surf_i.u1*surf_i.u1
-                            + surf_i.u2*surf_i.u2
-                            + surf_i.u3*surf_i.u3);
-        surf_i.qmu0 = ((  surf_i.u1*surf_i.qmu1
-                        + surf_i.u2*surf_i.qmu2
-                        + surf_i.u3*surf_i.qmu3)/surf_i.u0);
+        surf_i.u0 = sqrt(
+            1. + surf_i.u1 * surf_i.u1 + surf_i.u2 * surf_i.u2
+            + surf_i.u3 * surf_i.u3);
+        surf_i.qmu0 =
+            ((surf_i.u1 * surf_i.qmu1 + surf_i.u2 * surf_i.qmu2
+              + surf_i.u3 * surf_i.qmu3)
+             / surf_i.u0);
         u_flow[0] = surf_i.u0;
         u_flow[1] = surf_i.u1;
         u_flow[2] = surf_i.u2;
@@ -1007,10 +1006,10 @@ void read_FOdata::regulate_surface_cells(std::vector<FO_surf> &surf_ptr) {
             // sigma^{\mu\nu} is in Cartesian Coordinates
             double cosh_eta = cosh(surf_i.eta);
             double sinh_eta = sinh(surf_i.eta);
-            u_flow[0] = surf_i.u0*cosh_eta + surf_i.u3*sinh_eta;
+            u_flow[0] = surf_i.u0 * cosh_eta + surf_i.u3 * sinh_eta;
             u_flow[1] = surf_i.u1;
             u_flow[2] = surf_i.u2;
-            u_flow[3] = surf_i.u3*cosh_eta + surf_i.u0*sinh_eta;
+            u_flow[3] = surf_i.u3 * cosh_eta + surf_i.u0 * sinh_eta;
             pi_init[0][0] = surf_i.vorticity_arr[24];
             pi_init[0][1] = surf_i.vorticity_arr[25];
             pi_init[0][2] = surf_i.vorticity_arr[26];
@@ -1050,55 +1049,54 @@ void read_FOdata::regulate_surface_cells(std::vector<FO_surf> &surf_ptr) {
     }
 }
 
-
-void read_FOdata::read_decdat_mu(int FO_length, int N_stable, 
-                                 double** particle_mu) {
+void read_FOdata::read_decdat_mu(
+    int FO_length, int N_stable, double **particle_mu) {
     cout << " -- Read chemical potential for stable particles...";
     ostringstream decdat_mu_stream;
     double dummy;
     decdat_mu_stream << path_ << "/decdat_mu.dat";
     std::ifstream decdat_mu(decdat_mu_stream.str().c_str());
 
-    //For backward compatibility: decdat_mu.dat can be one line or FO_length lines
+    // For backward compatibility: decdat_mu.dat can be one line or FO_length
+    // lines
     for (int j = 0; j < FO_length; j++) {
-        decdat_mu >> dummy;  //not used in the code plz ignore it
+        decdat_mu >> dummy;  // not used in the code plz ignore it
 
         if (decdat_mu.eof()) {
-            for(int k=j; k<FO_length; k++)
-                for(int i=0; i<N_stable; i++)
-                    particle_mu[i][k]=particle_mu[i][j-1];
+            for (int k = j; k < FO_length; k++)
+                for (int i = 0; i < N_stable; i++)
+                    particle_mu[i][k] = particle_mu[i][j - 1];
             break;
         }
 
-        for(int i=0; i<N_stable; i++) {
+        for (int i = 0; i < N_stable; i++) {
             decdat_mu >> particle_mu[i][j];
         }
     }
 
-    cout<<"done" << endl;
+    cout << "done" << endl;
     return;
 }
 
-
 void read_FOdata::read_chemical_potentials_music(
     int FO_length, std::vector<FO_surf> &FOsurf_ptr, int N_stable,
-    double** particle_mu) {
+    double **particle_mu) {
     cout << " -- Interpolating chemical potentials for stable particles "
          << "(MUSIC IEOS = " << iEOS_MUSIC_ << ") ...";
 
     Table mu_table;
     if (iEOS_MUSIC_ == 3) {
         mu_table.loadTableFromFile(
-                    table_path_ + "/EOS_tables/s95p-v1-PCE150/EOS_Mu.dat");
+            table_path_ + "/EOS_tables/s95p-v1-PCE150/EOS_Mu.dat");
     } else if (iEOS_MUSIC_ == 4) {
         mu_table.loadTableFromFile(
-                    table_path_ + "/EOS_tables/s95p-v1-PCE155/EOS_Mu.dat");
+            table_path_ + "/EOS_tables/s95p-v1-PCE155/EOS_Mu.dat");
     } else if (iEOS_MUSIC_ == 5) {
         mu_table.loadTableFromFile(
-                    table_path_ + "/EOS_tables/s95p-v1-PCE160/EOS_Mu.dat");
+            table_path_ + "/EOS_tables/s95p-v1-PCE160/EOS_Mu.dat");
     } else if (iEOS_MUSIC_ == 6) {
         mu_table.loadTableFromFile(
-                    table_path_ + "/EOS_tables/s95p-v1-PCE165/EOS_Mu.dat");
+            table_path_ + "/EOS_tables/s95p-v1-PCE165/EOS_Mu.dat");
     }
 
     double edec_pre = 0.0e0;
@@ -1107,17 +1105,16 @@ void read_FOdata::read_chemical_potentials_music(
         if (std::abs(edec - edec_pre) > 1e-15) {
             edec_pre = edec;
             for (int i = 0; i < N_stable; i++) {
-                particle_mu[i][j] = mu_table.interp(1, i+2, edec);
+                particle_mu[i][j] = mu_table.interp(1, i + 2, edec);
             }
         } else {
             for (int i = 0; i < N_stable; i++)
-                particle_mu[i][j] = particle_mu[i][j-1];
+                particle_mu[i][j] = particle_mu[i][j - 1];
         }
     }
 
     cout << "done" << endl;
 }
-
 
 void read_FOdata::read_in_HRG_EOS() {
     cout << " -- Read in pure HRG EoS table...";
@@ -1162,8 +1159,9 @@ void read_FOdata::read_in_HRG_EOS() {
         std::vector<float> values(7, 0.);
         for (int column = 0; column < columns; ++column) {
             if (!(row >> values[column]) || !std::isfinite(values[column])) {
-                invalid_table("invalid numeric row at line "
-                              + std::to_string(line_number));
+                invalid_table(
+                    "invalid numeric row at line "
+                    + std::to_string(line_number));
             }
         }
         if (densities_per_energy == 1) {
@@ -1174,8 +1172,8 @@ void read_FOdata::read_in_HRG_EOS() {
         HRGEOS_.push_back(std::move(values));
     }
     if (eosFile.bad()) invalid_table("read failed");
-    if (HRGEOS_.size() < 2*static_cast<std::size_t>(densities_per_energy)
-            || HRGEOS_.size() % densities_per_energy != 0) {
+    if (HRGEOS_.size() < 2 * static_cast<std::size_t>(densities_per_energy)
+        || HRGEOS_.size() % densities_per_energy != 0) {
         invalid_table("expected at least two complete energy slices");
     }
 
@@ -1184,26 +1182,29 @@ void read_FOdata::read_in_HRG_EOS() {
     if (energy_step <= 0.) invalid_table("energy spacing must be positive");
     const auto matches_grid = [](double value, double expected, double step) {
         // Allow for decimal rounding in the shipped text tables.
-        return std::abs(value - expected) <= 1e-5*std::max(std::abs(expected), step);
+        return std::abs(value - expected)
+               <= 1e-5 * std::max(std::abs(expected), step);
     };
     for (std::size_t start = 0; start < HRGEOS_.size();
-            start += densities_per_energy) {
-        const double energy = first_energy + (start/densities_per_energy)*energy_step;
-        const double density_step = densities_per_energy > 1
-            ? HRGEOS_[start + 1][1] : 1.;
-        if (density_step <= 0.) invalid_table("baryon density spacing must be positive");
+         start += densities_per_energy) {
+        const double energy =
+            first_energy + (start / densities_per_energy) * energy_step;
+        const double density_step =
+            densities_per_energy > 1 ? HRGEOS_[start + 1][1] : 1.;
+        if (density_step <= 0.)
+            invalid_table("baryon density spacing must be positive");
         for (int i = 0; i < densities_per_energy; ++i) {
             const auto &values = HRGEOS_[start + i];
             if (!matches_grid(values[0], energy, energy_step)
-                    || !matches_grid(values[1], i*density_step, density_step)) {
-                invalid_table("inconsistent grid at data row "
-                              + std::to_string(start + i + 1));
+                || !matches_grid(values[1], i * density_step, density_step)) {
+                invalid_table(
+                    "inconsistent grid at data row "
+                    + std::to_string(start + i + 1));
             }
         }
     }
     cout << "done." << endl;
 }
-
 
 void read_FOdata::read_in_HRG_EOS_binary() {
     cout << " -- Read in pure HRG EoS table...";
@@ -1225,10 +1226,10 @@ void read_FOdata::read_in_HRG_EOS_binary() {
     }
 
     while (!eosFile.eof()) {
-        std::vector<float> item(8, 0);     // {ed, nB, nQ, P, T, muB, muS, muQ}
+        std::vector<float> item(8, 0);  // {ed, nB, nQ, P, T, muB, muS, muQ}
         for (int ii = 0; ii < 8; ii++) {
             float temp = 0.;
-            eosFile.read(reinterpret_cast<char*>(&temp), sizeof(float));
+            eosFile.read(reinterpret_cast<char *>(&temp), sizeof(float));
             item[ii] = temp;
         }
         HRGEOS_.push_back(item);
@@ -1236,7 +1237,6 @@ void read_FOdata::read_in_HRG_EOS_binary() {
     eosFile.close();
     cout << "done." << endl;
 }
-
 
 int read_FOdata::read_resonances_list(std::vector<particle_info> &particle) {
     double eps = 1e-15;
@@ -1264,12 +1264,12 @@ int read_FOdata::read_resonances_list(std::vector<particle_info> &particle) {
         resofile >> particle_i.name;
         resofile >> particle_i.mass;
         resofile >> particle_i.width;
-        resofile >> particle_i.gspin;        //spin degeneracy
+        resofile >> particle_i.gspin;  // spin degeneracy
         resofile >> particle_i.baryon;
         resofile >> particle_i.strange;
         resofile >> particle_i.charm;
         resofile >> particle_i.bottom;
-        resofile >> particle_i.gisospin;     //isospin degeneracy
+        resofile >> particle_i.gisospin;  // isospin degeneracy
         resofile >> particle_i.charge;
         resofile >> particle_i.decays;
         for (int j = 0; j < particle_i.decays; j++) {
@@ -1287,7 +1287,7 @@ int read_FOdata::read_resonances_list(std::vector<particle_info> &particle) {
             particle_i.decay_channels.push_back(temp_decay_channel);
         }
 
-        //decide whether particle is stable under strong interactions
+        // decide whether particle is stable under strong interactions
         if (particle_i.decay_channels[0]->decay_Npart == 1) {
             particle_i.stable = 1;
         } else {
@@ -1300,7 +1300,7 @@ int read_FOdata::read_resonances_list(std::vector<particle_info> &particle) {
             particle_i.baryon = 0;
         }
 
-        //add anti-particle entry
+        // add anti-particle entry
         if (particle_i.baryon > 0) {
             local_i++;
             particle_info particle_j;
@@ -1320,15 +1320,15 @@ int read_FOdata::read_resonances_list(std::vector<particle_info> &particle) {
             particle_j.decays = particle_i.decays;
             particle_j.stable = particle_i.stable;
             for (int j = 0; j < particle_j.decays; j++) {
-                decay_channel_info *temp_anti_decay_channel = (
-                                                    new decay_channel_info);
-                temp_anti_decay_channel->decay_Npart = (
-                        particle_i.decay_channels[j]->decay_Npart);
+                decay_channel_info *temp_anti_decay_channel =
+                    (new decay_channel_info);
+                temp_anti_decay_channel->decay_Npart =
+                    (particle_i.decay_channels[j]->decay_Npart);
                 temp_anti_decay_channel->branching_ratio =
-                        particle_i.decay_channels[j]->branching_ratio;
+                    particle_i.decay_channels[j]->branching_ratio;
                 for (int k = 0; k < 5; k++) {
-                    int decay_part_monval = (
-                            particle_i.decay_channels[j]->decay_part[k]);
+                    int decay_part_monval =
+                        (particle_i.decay_channels[j]->decay_part[k]);
                     if (decay_part_monval == 0) {
                         // a null entry
                         temp_anti_decay_channel->decay_part[k] = 0;
@@ -1341,8 +1341,8 @@ int read_FOdata::read_resonances_list(std::vector<particle_info> &particle) {
                                 break;
                             }
                         }
-                        double temp_br = (
-                            particle_i.decay_channels[j]->branching_ratio);
+                        double temp_br =
+                            (particle_i.decay_channels[j]->branching_ratio);
                         if (idx == local_i && particle_i.stable == 0
                             && temp_br > eps) {
                             messager << "Can not find decay particle index for "
@@ -1356,11 +1356,11 @@ int read_FOdata::read_resonances_list(std::vector<particle_info> &particle) {
                         if (particle[idx].baryon == 0
                             && particle[idx].charge == 0
                             && particle[idx].strange == 0) {
-                            temp_anti_decay_channel->decay_part[k] = (
-                                particle_i.decay_channels[j]->decay_part[k]);
+                            temp_anti_decay_channel->decay_part[k] =
+                                (particle_i.decay_channels[j]->decay_part[k]);
                         } else {
-                            temp_anti_decay_channel->decay_part[k] = (
-                                - particle_i.decay_channels[j]->decay_part[k]);
+                            temp_anti_decay_channel->decay_part[k] =
+                                (-particle_i.decay_channels[j]->decay_part[k]);
                         }
                     }
                 }
@@ -1368,9 +1368,9 @@ int read_FOdata::read_resonances_list(std::vector<particle_info> &particle) {
             }
             particle.push_back(particle_j);
         }
-        local_i++;   // Add one to the counting variable "i" for the meson/baryon
+        local_i++;  // Add one to the counting variable "i" for the meson/baryon
     }
-    for (auto &particle_i: particle) {
+    for (auto &particle_i : particle) {
         if (quantum_statistics_) {
             if (particle_i.baryon == 0) {
                 particle_i.sign = -1;
@@ -1382,15 +1382,12 @@ int read_FOdata::read_resonances_list(std::vector<particle_info> &particle) {
         }
     }
     cout << "done." << endl;
-    return(particle.size());
+    return (particle.size());
 }
 
-
-void read_FOdata::calculate_particle_mu_PCE(int Nparticle,
-                                            std::vector<FO_surf> &FOsurf_ptr,
-                                            int FO_length,
-                                            std::vector<particle_info> &particle,
-                                            double** particle_mu) {
+void read_FOdata::calculate_particle_mu_PCE(
+    int Nparticle, std::vector<FO_surf> &FOsurf_ptr, int FO_length,
+    std::vector<particle_info> &particle, double **particle_mu) {
     int Nstable_particle;
     int Idummy;
     char cdummy[256];
@@ -1444,7 +1441,7 @@ void read_FOdata::calculate_particle_mu_PCE(int Nparticle,
         for (int j = 0; j < Nparticle; j++) {
             if (particle[j].monval == stable_particle_monval[i]) {
                 particle[j].stable = 1;
-                for (int k=0; k < FO_length; k++)
+                for (int k = 0; k < FO_length; k++)
                     FOsurf_ptr[k].particle_mu_PCE[j] = particle_mu[i][k];
                 break;
             }
@@ -1463,212 +1460,223 @@ void read_FOdata::calculate_particle_mu_PCE(int Nparticle,
                         if (particle[i].decay_channels[j]->decay_part[k]
                             == particle[l].monval) {
                             for (int m = 0; m < FO_length; m++)
-                                FOsurf_ptr[m].particle_mu_PCE[i] += (
-                                    particle[i].decay_channels[j]->branching_ratio
-                                    *FOsurf_ptr[m].particle_mu_PCE[l]);
+                                FOsurf_ptr[m].particle_mu_PCE[i] +=
+                                    (particle[i]
+                                         .decay_channels[j]
+                                         ->branching_ratio
+                                     * FOsurf_ptr[m].particle_mu_PCE[l]);
                             break;
                         }
-                        if (l == Nparticle-1) {
+                        if (l == Nparticle - 1) {
                             messager << "warning: can not find particle"
-                                     <<  particle[i].name;
+                                     << particle[i].name;
                             messager.flush("error");
                         }
                     }
                 }
             }
         }
-        print_progressbar(static_cast<double>(i)/Nparticle);
+        print_progressbar(static_cast<double>(i) / Nparticle);
     }
     print_progressbar(1);
 }
 
-
-void read_FOdata::regulate_Wmunu(double u[4], double Wmunu[4][4],
-                                 double Wmunu_regulated[4][4]) {
+void read_FOdata::regulate_Wmunu(
+    double u[4], double Wmunu[4][4], double Wmunu_regulated[4][4]) {
     double gmunu[4][4] = {
-        {-1, 0, 0, 0},
-        { 0, 1, 0, 0},
-        { 0, 0, 1, 0},
-        { 0, 0, 0, 1}
-    };
+        {-1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}};
     double u_dot_pi[4];
     double u_mu[4];
     for (int i = 0; i < 4; i++) {
-        u_dot_pi[i] = (- u[0]*Wmunu[0][i] + u[1]*Wmunu[1][i]
-                       + u[2]*Wmunu[2][i] + u[3]*Wmunu[3][i]);
-        u_mu[i] = gmunu[i][i]*u[i];
+        u_dot_pi[i] =
+            (-u[0] * Wmunu[0][i] + u[1] * Wmunu[1][i] + u[2] * Wmunu[2][i]
+             + u[3] * Wmunu[3][i]);
+        u_mu[i] = gmunu[i][i] * u[i];
     }
-    double tr_pi = - Wmunu[0][0] + Wmunu[1][1] + Wmunu[2][2] + Wmunu[3][3];
+    double tr_pi = -Wmunu[0][0] + Wmunu[1][1] + Wmunu[2][2] + Wmunu[3][3];
     double u_dot_pi_dot_u = 0.0;
     for (int i = 0; i < 4; i++) {
         for (int j = 0; j < 4; j++) {
-            u_dot_pi_dot_u += u_mu[i]*Wmunu[i][j]*u_mu[j];
+            u_dot_pi_dot_u += u_mu[i] * Wmunu[i][j] * u_mu[j];
         }
     }
     for (int i = 0; i < 4; i++) {
         for (int j = 0; j < 4; j++) {
-            Wmunu_regulated[i][j] = (
-                Wmunu[i][j] + u[i]*u_dot_pi[j] + u[j]*u_dot_pi[i]
-                + u[i]*u[j]*u_dot_pi_dot_u 
-                - 1./3.*(gmunu[i][j] + u[i]*u[j])*(tr_pi + u_dot_pi_dot_u));
+            Wmunu_regulated[i][j] =
+                (Wmunu[i][j] + u[i] * u_dot_pi[j] + u[j] * u_dot_pi[i]
+                 + u[i] * u[j] * u_dot_pi_dot_u
+                 - 1. / 3. * (gmunu[i][j] + u[i] * u[j])
+                       * (tr_pi + u_dot_pi_dot_u));
         }
     }
 }
 
-
-int read_FOdata::getValuesFromHRGEOS(const double ed, const double nB,
-                                     std::vector<float> &eosVar) {
-    eosVar.resize(5, 0);        // {P, T, muB, muS, muQ}
+int read_FOdata::getValuesFromHRGEOS(
+    const double ed, const double nB, std::vector<float> &eosVar) {
+    eosVar.resize(5, 0);  // {P, T, muB, muS, muQ}
     const int nBlen = (iEOS_MUSIC_ == 12 || iEOS_MUSIC_ == 14) ? 200 : 1;
-    if (HRGEOS_.size()/nBlen < 2) return -1;
+    if (HRGEOS_.size() / nBlen < 2) return -1;
     const double HRGEOS_e0 = HRGEOS_.front()[0];
     const double HRGEOS_de = HRGEOS_[nBlen][0] - HRGEOS_e0;
     // the caller reports cells out of range (this runs in parallel)
-    if (!std::isfinite(ed) || !std::isfinite(nB)
-            || ed < HRGEOS_e0 || ed > HRGEOS_.back()[0]) {
-        return(-1);
+    if (!std::isfinite(ed) || !std::isfinite(nB) || ed < HRGEOS_e0
+        || ed > HRGEOS_.back()[0]) {
+        return (-1);
     }
-    const double last_interval = HRGEOS_.size()/nBlen - 2;
+    const double last_interval = HRGEOS_.size() / nBlen - 2;
     const auto e_idx = static_cast<std::size_t>(
-        std::min(last_interval, (ed - HRGEOS_e0)/HRGEOS_de));
-    const std::size_t e_idx1 = e_idx*nBlen;
-    const std::size_t e_idx2 = (e_idx + 1)*nBlen;
-    //cout << "HRG size = " << HRGEOS_.size()
-    //     << ", dim = " << HRGEOS_[0].size()
-    //     << ", eidx1 = " << e_idx1 << ", eidx2 = " << e_idx2 << endl;
-    const double e_frac = std::max(0., std::min(1.,
-        (ed - HRGEOS_[e_idx1][0])/(HRGEOS_[e_idx2][0] - HRGEOS_[e_idx1][0])));
+        std::min(last_interval, (ed - HRGEOS_e0) / HRGEOS_de));
+    const std::size_t e_idx1 = e_idx * nBlen;
+    const std::size_t e_idx2 = (e_idx + 1) * nBlen;
+    // cout << "HRG size = " << HRGEOS_.size()
+    //      << ", dim = " << HRGEOS_[0].size()
+    //      << ", eidx1 = " << e_idx1 << ", eidx2 = " << e_idx2 << endl;
+    const double e_frac = std::max(
+        0., std::min(
+                1., (ed - HRGEOS_[e_idx1][0])
+                        / (HRGEOS_[e_idx2][0] - HRGEOS_[e_idx1][0])));
 
     double nB_frac1 = 0;
     double nB_frac2 = 0;
     int nB_idx1 = 0;
     int nB_idx2 = 0;
     if (nBlen > 1) {
-        double dnB1 = HRGEOS_[e_idx1+1][1];
-        double dnB2 = HRGEOS_[e_idx2+1][1];
+        double dnB1 = HRGEOS_[e_idx1 + 1][1];
+        double dnB2 = HRGEOS_[e_idx2 + 1][1];
         const double density = std::abs(nB);
-        nB_idx1 = static_cast<int>(std::min<double>(nBlen - 2, density/dnB1));
-        nB_idx2 = static_cast<int>(std::min<double>(nBlen - 2, density/dnB2));
-        nB_frac1 = std::min(1., (density - HRGEOS_[e_idx1+nB_idx1][1])/dnB1);
-        nB_frac2 = std::min(1., (density - HRGEOS_[e_idx2+nB_idx2][1])/dnB2);
-        //cout << "HRG size = " << HRGEOS_.size() << ", nB_idx1 = " << nB_idx1
-        //     << ", nB_idx2 = " << nB_idx2
-        //     << ", dnB1 = " << dnB1 << ", dnB2 = " << dnB2
-        //     << endl;
+        nB_idx1 = static_cast<int>(std::min<double>(nBlen - 2, density / dnB1));
+        nB_idx2 = static_cast<int>(std::min<double>(nBlen - 2, density / dnB2));
+        nB_frac1 =
+            std::min(1., (density - HRGEOS_[e_idx1 + nB_idx1][1]) / dnB1);
+        nB_frac2 =
+            std::min(1., (density - HRGEOS_[e_idx2 + nB_idx2][1]) / dnB2);
+        // cout << "HRG size = " << HRGEOS_.size() << ", nB_idx1 = " << nB_idx1
+        //      << ", nB_idx2 = " << nB_idx2
+        //      << ", dnB1 = " << dnB1 << ", dnB2 = " << dnB2
+        //      << endl;
     }
 
     // The zero-chemical-potential tables have only one row per energy.
     const int nB_step = (nBlen > 1 ? 1 : 0);
-    double Pdec1 = (  HRGEOS_[e_idx1+nB_idx1        ][2]*(1. - nB_frac1)
-                    + HRGEOS_[e_idx1+nB_idx1+nB_step][2]*nB_frac1);
-    double Pdec2 = (  HRGEOS_[e_idx2+nB_idx2        ][2]*(1. - nB_frac2)
-                    + HRGEOS_[e_idx2+nB_idx2+nB_step][2]*nB_frac2);
-    double Tdec1 = (  HRGEOS_[e_idx1+nB_idx1        ][3]*(1. - nB_frac1)
-                    + HRGEOS_[e_idx1+nB_idx1+nB_step][3]*nB_frac1);
-    double Tdec2 = (  HRGEOS_[e_idx2+nB_idx2        ][3]*(1. - nB_frac2)
-                    + HRGEOS_[e_idx2+nB_idx2+nB_step][3]*nB_frac2);
+    double Pdec1 =
+        (HRGEOS_[e_idx1 + nB_idx1][2] * (1. - nB_frac1)
+         + HRGEOS_[e_idx1 + nB_idx1 + nB_step][2] * nB_frac1);
+    double Pdec2 =
+        (HRGEOS_[e_idx2 + nB_idx2][2] * (1. - nB_frac2)
+         + HRGEOS_[e_idx2 + nB_idx2 + nB_step][2] * nB_frac2);
+    double Tdec1 =
+        (HRGEOS_[e_idx1 + nB_idx1][3] * (1. - nB_frac1)
+         + HRGEOS_[e_idx1 + nB_idx1 + nB_step][3] * nB_frac1);
+    double Tdec2 =
+        (HRGEOS_[e_idx2 + nB_idx2][3] * (1. - nB_frac2)
+         + HRGEOS_[e_idx2 + nB_idx2 + nB_step][3] * nB_frac2);
 
-    eosVar[0] = Pdec1*(1 - e_frac) + Pdec2*e_frac;    // interpolate P
-    eosVar[1] = Tdec1*(1 - e_frac) + Tdec2*e_frac;    // interpolate T
+    eosVar[0] = Pdec1 * (1 - e_frac) + Pdec2 * e_frac;  // interpolate P
+    eosVar[1] = Tdec1 * (1 - e_frac) + Tdec2 * e_frac;  // interpolate T
     if (nBlen > 1) {
         for (int muCol = 4; muCol < 7; muCol++) {
-            double mu1 = (  HRGEOS_[e_idx1+nB_idx1  ][muCol]*(1. - nB_frac1)
-                          + HRGEOS_[e_idx1+nB_idx1+1][muCol]*nB_frac1);
-            double mu2 = (  HRGEOS_[e_idx2+nB_idx2  ][muCol]*(1. - nB_frac2)
-                          + HRGEOS_[e_idx2+nB_idx2+1][muCol]*nB_frac2);
-            eosVar[muCol-2] = mu1*(1 - e_frac) + mu2*e_frac;
+            double mu1 =
+                (HRGEOS_[e_idx1 + nB_idx1][muCol] * (1. - nB_frac1)
+                 + HRGEOS_[e_idx1 + nB_idx1 + 1][muCol] * nB_frac1);
+            double mu2 =
+                (HRGEOS_[e_idx2 + nB_idx2][muCol] * (1. - nB_frac2)
+                 + HRGEOS_[e_idx2 + nB_idx2 + 1][muCol] * nB_frac2);
+            eosVar[muCol - 2] = mu1 * (1 - e_frac) + mu2 * e_frac;
         }
     }
-    return(0);
+    return (0);
 }
 
-
-int read_FOdata::getValuesFromHRGEOS3D(const double ed, const double nB,
-                                       const double nQ,
-                                       std::vector<float> &eosVar) {
-    eosVar.resize(5, 0);        // {P, T, muB, muS, muQ}
+int read_FOdata::getValuesFromHRGEOS3D(
+    const double ed, const double nB, const double nQ,
+    std::vector<float> &eosVar) {
+    eosVar.resize(5, 0);  // {P, T, muB, muS, muQ}
     const int nBlen = 40;
     const int nQlen = 40;
 
-    const float HRGEOS_de = HRGEOS_[nBlen*nQlen][0] - HRGEOS_[0][0];
+    const float HRGEOS_de = HRGEOS_[nBlen * nQlen][0] - HRGEOS_[0][0];
     const float HRGEOS_e0 = HRGEOS_[0][0];
-    int e_idx = static_cast<int>((ed - HRGEOS_e0)/HRGEOS_de);
+    int e_idx = static_cast<int>((ed - HRGEOS_e0) / HRGEOS_de);
     if (e_idx < 0
-            || e_idx > static_cast<int>(HRGEOS_.size()/(nBlen*nQlen)) - 2) {
+        || e_idx > static_cast<int>(HRGEOS_.size() / (nBlen * nQlen)) - 2) {
         messager << "ed is out of range: ed = " << ed << " GeV/fm^3. ";
         messager << "Can not regulate this fluid cell!";
         messager.flush("warning");
-        return(-1);
+        return (-1);
     }
 
-    const int e_idx1 = e_idx*nBlen*nQlen;
-    const int e_idx2 = (e_idx + 1)*nBlen*nQlen;
-    double e_frac = (ed - HRGEOS_[e_idx1][0])/HRGEOS_de;
+    const int e_idx1 = e_idx * nBlen * nQlen;
+    const int e_idx2 = (e_idx + 1) * nBlen * nQlen;
+    double e_frac = (ed - HRGEOS_[e_idx1][0]) / HRGEOS_de;
 
-    float dnB1 = HRGEOS_[e_idx1+nQlen][1];
-    float dnB2 = HRGEOS_[e_idx2+nQlen][1];
-    int nB_idx1 = std::min(nBlen - 2, static_cast<int>(nB/dnB1));
-    int nB_idx2 = std::min(nBlen - 2, static_cast<int>(nB/dnB2));
-    double nB_frac1 = (nB - HRGEOS_[e_idx1+nB_idx1*nQlen][1])/dnB1;
+    float dnB1 = HRGEOS_[e_idx1 + nQlen][1];
+    float dnB2 = HRGEOS_[e_idx2 + nQlen][1];
+    int nB_idx1 = std::min(nBlen - 2, static_cast<int>(nB / dnB1));
+    int nB_idx2 = std::min(nBlen - 2, static_cast<int>(nB / dnB2));
+    double nB_frac1 = (nB - HRGEOS_[e_idx1 + nB_idx1 * nQlen][1]) / dnB1;
     nB_frac1 = std::max(0., std::min(1., nB_frac1));
-    double nB_frac2 = (nB - HRGEOS_[e_idx2+nB_idx2*nQlen][1])/dnB2;
+    double nB_frac2 = (nB - HRGEOS_[e_idx2 + nB_idx2 * nQlen][1]) / dnB2;
     nB_frac2 = std::max(0., std::min(1., nB_frac2));
 
-    float nQ011 = HRGEOS_[e_idx1+nB_idx1*nQlen][2];
-    float dnQ11 = HRGEOS_[e_idx1+nB_idx1*nQlen+1][2] - nQ011;
-    float nQ012 = HRGEOS_[e_idx1+(nB_idx1+1)*nQlen][2];
-    float dnQ12 = HRGEOS_[e_idx1+(nB_idx1+1)*nQlen+1][2] - nQ012;
-    float nQ021 = HRGEOS_[e_idx2+nB_idx2*nQlen][2];
-    float dnQ21 = HRGEOS_[e_idx2+nB_idx2*nQlen+1][2] - nQ021;
-    float nQ022 = HRGEOS_[e_idx2+(nB_idx2+1)*nQlen][2];
-    float dnQ22 = HRGEOS_[e_idx2+(nB_idx2+1)*nQlen+1][2] - nQ022;
-    //cout << "Q0_11 = " << nQ011 << ", dQ_11 = " << dnQ11
-    //     << ", Q0_12 = " << nQ012 << ", dQ_11 = " << dnQ12
-    //     << ", Q0_21 = " << nQ021 << ", dQ_21 = " << dnQ21
-    //     << ", Q0_22 = " << nQ022 << ", dQ_11 = " << dnQ22 << endl;
+    float nQ011 = HRGEOS_[e_idx1 + nB_idx1 * nQlen][2];
+    float dnQ11 = HRGEOS_[e_idx1 + nB_idx1 * nQlen + 1][2] - nQ011;
+    float nQ012 = HRGEOS_[e_idx1 + (nB_idx1 + 1) * nQlen][2];
+    float dnQ12 = HRGEOS_[e_idx1 + (nB_idx1 + 1) * nQlen + 1][2] - nQ012;
+    float nQ021 = HRGEOS_[e_idx2 + nB_idx2 * nQlen][2];
+    float dnQ21 = HRGEOS_[e_idx2 + nB_idx2 * nQlen + 1][2] - nQ021;
+    float nQ022 = HRGEOS_[e_idx2 + (nB_idx2 + 1) * nQlen][2];
+    float dnQ22 = HRGEOS_[e_idx2 + (nB_idx2 + 1) * nQlen + 1][2] - nQ022;
+    // cout << "Q0_11 = " << nQ011 << ", dQ_11 = " << dnQ11
+    //      << ", Q0_12 = " << nQ012 << ", dQ_11 = " << dnQ12
+    //      << ", Q0_21 = " << nQ021 << ", dQ_21 = " << dnQ21
+    //      << ", Q0_22 = " << nQ022 << ", dQ_11 = " << dnQ22 << endl;
 
-    int nQ_idx11 = static_cast<int>((nQ - nQ011)/dnQ11);
+    int nQ_idx11 = static_cast<int>((nQ - nQ011) / dnQ11);
     nQ_idx11 = std::max(0, std::min(nQlen - 2, nQ_idx11));
-    int nQ_idx12 = static_cast<int>((nQ - nQ012)/dnQ12);
+    int nQ_idx12 = static_cast<int>((nQ - nQ012) / dnQ12);
     nQ_idx12 = std::max(0, std::min(nQlen - 2, nQ_idx12));
-    int nQ_idx21 = static_cast<int>((nQ - nQ021)/dnQ21);
+    int nQ_idx21 = static_cast<int>((nQ - nQ021) / dnQ21);
     nQ_idx21 = std::max(0, std::min(nQlen - 2, nQ_idx21));
-    int nQ_idx22 = static_cast<int>((nQ - nQ022)/dnQ22);
+    int nQ_idx22 = static_cast<int>((nQ - nQ022) / dnQ22);
     nQ_idx22 = std::max(0, std::min(nQlen - 2, nQ_idx22));
-    //cout << "nQ = " << nQ << ", idx11 = " << nQ_idx11
-    //     << ", idx12 = " << nQ_idx12
-    //     << ", idx21 = " << nQ_idx21
-    //     << ", idx22 = " << nQ_idx22 << endl;
-    nQ_idx11 = e_idx1 + nB_idx1*nQlen + nQ_idx11;
-    nQ_idx12 = e_idx1 + (nB_idx1 + 1)*nQlen + nQ_idx12;
-    nQ_idx21 = e_idx2 + nB_idx2*nQlen + nQ_idx21;
-    nQ_idx22 = e_idx2 + (nB_idx2 + 1)*nQlen + nQ_idx22;
+    // cout << "nQ = " << nQ << ", idx11 = " << nQ_idx11
+    //      << ", idx12 = " << nQ_idx12
+    //      << ", idx21 = " << nQ_idx21
+    //      << ", idx22 = " << nQ_idx22 << endl;
+    nQ_idx11 = e_idx1 + nB_idx1 * nQlen + nQ_idx11;
+    nQ_idx12 = e_idx1 + (nB_idx1 + 1) * nQlen + nQ_idx12;
+    nQ_idx21 = e_idx2 + nB_idx2 * nQlen + nQ_idx21;
+    nQ_idx22 = e_idx2 + (nB_idx2 + 1) * nQlen + nQ_idx22;
 
-    double nQ_frac11 = (nQ - HRGEOS_[nQ_idx11][2])/dnQ11;
+    double nQ_frac11 = (nQ - HRGEOS_[nQ_idx11][2]) / dnQ11;
     nQ_frac11 = std::max(0., std::min(1., nQ_frac11));
-    double nQ_frac12 = (nQ - HRGEOS_[nQ_idx12][2])/dnQ12;
+    double nQ_frac12 = (nQ - HRGEOS_[nQ_idx12][2]) / dnQ12;
     nQ_frac12 = std::max(0., std::min(1., nQ_frac12));
-    double nQ_frac21 = (nQ - HRGEOS_[nQ_idx21][2])/dnQ21;
+    double nQ_frac21 = (nQ - HRGEOS_[nQ_idx21][2]) / dnQ21;
     nQ_frac21 = std::max(0., std::min(1., nQ_frac21));
-    double nQ_frac22 = (nQ - HRGEOS_[nQ_idx22][2])/dnQ22;
+    double nQ_frac22 = (nQ - HRGEOS_[nQ_idx22][2]) / dnQ22;
     nQ_frac22 = std::max(0., std::min(1., nQ_frac22));
-    //cout << "frac11 = " << nQ_frac11 << ", frac12 = " << nQ_frac12
-    //     << ", frac21 = " << nQ_frac21 << ", frac22 = " << nQ_frac22 << endl;
-    //exit(1);
+    // cout << "frac11 = " << nQ_frac11 << ", frac12 = " << nQ_frac12
+    //      << ", frac21 = " << nQ_frac21 << ", frac22 = " << nQ_frac22 << endl;
+    // exit(1);
 
     for (int mCol = 3; mCol < 8; mCol++) {
         // the order is mCol = {P, T, muB, muS, muQ}
-        float var11 = (HRGEOS_[nQ_idx11][mCol]*(1. - nQ_frac11)
-                       + HRGEOS_[nQ_idx11+1][mCol]*nQ_frac11);
-        float var12 = (HRGEOS_[nQ_idx12][mCol]*(1. - nQ_frac12)
-                       + HRGEOS_[nQ_idx12+1][mCol]*nQ_frac12);
-        float var21 = (HRGEOS_[nQ_idx21][mCol]*(1. - nQ_frac21)
-                       + HRGEOS_[nQ_idx21+1][mCol]*nQ_frac21);
-        float var22 = (HRGEOS_[nQ_idx22][mCol]*(1. - nQ_frac22)
-                       + HRGEOS_[nQ_idx22+1][mCol]*nQ_frac22);
-        float var1 = var11*(1. - nB_frac1) + var12*nB_frac1;
-        float var2 = var21*(1. - nB_frac2) + var22*nB_frac2;
-        eosVar[mCol-3] = var1*(1 - e_frac) + var2*e_frac;
+        float var11 =
+            (HRGEOS_[nQ_idx11][mCol] * (1. - nQ_frac11)
+             + HRGEOS_[nQ_idx11 + 1][mCol] * nQ_frac11);
+        float var12 =
+            (HRGEOS_[nQ_idx12][mCol] * (1. - nQ_frac12)
+             + HRGEOS_[nQ_idx12 + 1][mCol] * nQ_frac12);
+        float var21 =
+            (HRGEOS_[nQ_idx21][mCol] * (1. - nQ_frac21)
+             + HRGEOS_[nQ_idx21 + 1][mCol] * nQ_frac21);
+        float var22 =
+            (HRGEOS_[nQ_idx22][mCol] * (1. - nQ_frac22)
+             + HRGEOS_[nQ_idx22 + 1][mCol] * nQ_frac22);
+        float var1 = var11 * (1. - nB_frac1) + var12 * nB_frac1;
+        float var2 = var21 * (1. - nB_frac2) + var22 * nB_frac2;
+        eosVar[mCol - 3] = var1 * (1 - e_frac) + var2 * e_frac;
     }
-    return(0);
+    return (0);
 }

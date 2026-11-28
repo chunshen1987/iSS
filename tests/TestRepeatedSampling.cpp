@@ -8,8 +8,9 @@ int main(int argc, char *argv[]) {
         std::cerr << "Usage: TestRepeatedSampling <MUSIC work directory>\n";
         return 1;
     }
-    iSS sampler(argv[1], "iSS_tables", "iSS_tables", "iSS_parameters.dat",
-                "surface.dat");
+    iSS sampler(
+        argv[1], "iSS_tables", "iSS_tables", "iSS_parameters.dat",
+        "surface.dat");
     auto *parameters = sampler.paraRdr_ptr;
     parameters->setVal("regulateEOS", 0);
     parameters->setVal("include_deltaf_shear", 0);
@@ -29,8 +30,9 @@ int main(int argc, char *argv[]) {
     for (std::size_t i = 0; i < first_event.size(); ++i) {
         const auto &first = first_event[i];
         const auto &second = second_event[i];
-        if (first.pid != second.pid || first.E != second.E || first.px != second.px
-                || first.py != second.py || first.pz != second.pz) {
+        if (first.pid != second.pid || first.E != second.E
+            || first.px != second.px || first.py != second.py
+            || first.pz != second.pz) {
             std::cerr << "Repeating shell() changed the sampled momenta\n";
             return 1;
         }

@@ -4,9 +4,8 @@
 #include <memory>
 #include <vector>
 
-#include "gsl/gsl_rng.h"
-
 #include "data_struct.h"
+#include "gsl/gsl_rng.h"
 
 namespace iSS_data {
 
@@ -18,11 +17,11 @@ struct UrqmdParticle {
 };
 
 class UrqmdEventConverter {
- public:
+  public:
     UrqmdEventConverter();
     std::vector<UrqmdParticle> convert(const std::vector<iSS_Hadron> &event);
 
- private:
+  private:
     std::unique_ptr<gsl_rng, decltype(&gsl_rng_free)> rng_;
 };
 

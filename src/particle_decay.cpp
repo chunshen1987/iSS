@@ -1,20 +1,22 @@
 // Copyright Chun Shen @ 2016
 
-#include <iostream>
-#include <fstream>
-#include <sstream>
+#include "particle_decay.h"
+
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <algorithm>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+
 #include "data_struct.h"
-#include "particle_decay.h"
 
 using namespace std;
 
-particle_decay::particle_decay(shared_ptr<RandomUtil::Random> ran_gen,
-                               AfterburnerType afterburner_type,
-                               string table_path) :
-        table_path_(table_path), afterburner_type_(afterburner_type) {
+particle_decay::particle_decay(
+    shared_ptr<RandomUtil::Random> ran_gen, AfterburnerType afterburner_type,
+    string table_path)
+    : table_path_(table_path), afterburner_type_(afterburner_type) {
     ran_gen_ptr = ran_gen;
     resonance_table.clear();
     read_resonances_list();
@@ -69,12 +71,12 @@ int particle_decay::read_resonances_list() {
         resofile >> temp_resonance->name;
         resofile >> temp_resonance->mass;
         resofile >> temp_resonance->width;
-        resofile >> temp_resonance->gspin;        // spin degeneracy
+        resofile >> temp_resonance->gspin;  // spin degeneracy
         resofile >> temp_resonance->baryon;
         resofile >> temp_resonance->strange;
         resofile >> temp_resonance->charm;
         resofile >> temp_resonance->bottom;
-        resofile >> temp_resonance->gisospin;     // isospin degeneracy
+        resofile >> temp_resonance->gisospin;  // isospin degeneracy
         resofile >> temp_resonance->charge;
         resofile >> temp_resonance->decays;
         for (int j = 0; j < temp_resonance->decays; j++) {
@@ -119,15 +121,15 @@ int particle_decay::read_resonances_list() {
             temp_anti_resonance->stable = temp_resonance->stable;
             for (int j = 0; j < temp_resonance->decays; j++) {
                 // add anti-particle decay channels
-                decay_channel_info *temp_anti_decay_channel = (
-                                                    new decay_channel_info);
+                decay_channel_info *temp_anti_decay_channel =
+                    (new decay_channel_info);
                 temp_anti_decay_channel->decay_Npart =
-                        temp_resonance->decay_channels[j]->decay_Npart;
+                    temp_resonance->decay_channels[j]->decay_Npart;
                 temp_anti_decay_channel->branching_ratio =
-                        temp_resonance->decay_channels[j]->branching_ratio;
+                    temp_resonance->decay_channels[j]->branching_ratio;
                 for (int k = 0; k < 5; k++) {
                     int decay_part_monval =
-                            temp_resonance->decay_channels[j]->decay_part[k];
+                        temp_resonance->decay_channels[j]->decay_part[k];
                     if (decay_part_monval == 0) {
                         // a null entry
                         temp_anti_decay_channel->decay_part[k] = 0;
@@ -148,23 +150,23 @@ int particle_decay::read_resonances_list() {
                             && temp_resonance->stable == 0 && temp_br > eps) {
                             cout << "Error: can not find decay particle index "
                                  << "for anti-baryon!" << endl;
-                            cout << "particle monval : " 
-                                 << decay_part_monval << endl;
+                            cout << "particle monval : " << decay_part_monval
+                                 << endl;
                             exit(1);
                         }
                         if (resonance_table[idx]->baryon == 0
-                            && resonance_table[idx]->charge == 0 
+                            && resonance_table[idx]->charge == 0
                             && resonance_table[idx]->strange == 0) {
-                            temp_anti_decay_channel->decay_part[k] = (
-                                                        decay_part_monval);
+                            temp_anti_decay_channel->decay_part[k] =
+                                (decay_part_monval);
                         } else {
-                            temp_anti_decay_channel->decay_part[k] = (
-                                                        - decay_part_monval);
+                            temp_anti_decay_channel->decay_part[k] =
+                                (-decay_part_monval);
                         }
                     }
                 }
                 temp_anti_resonance->decay_channels.push_back(
-                                                    temp_anti_decay_channel);
+                    temp_anti_decay_channel);
             }
             resonance_table.push_back(temp_anti_resonance);
         }
@@ -180,9 +182,8 @@ int particle_decay::read_resonances_list() {
             resonance_table[i]->sign = 1;
         }
     }
-    return(Nparticle);
+    return (Nparticle);
 }
-
 
 //! This is a test function to check whether the resonance table is read in
 //! correctly
@@ -201,10 +202,9 @@ void particle_decay::check_resonance_table() {
                  << endl;
             cout << j << ": decay part: ";
             for (int k = 0;
-                 k < resonance_table[i]->decay_channels[j]->decay_Npart;
-                 k++) {
-                 cout << resonance_table[i]->decay_channels[j]->decay_part[k]
-                      << "  ";
+                 k < resonance_table[i]->decay_channels[j]->decay_Npart; k++) {
+                cout << resonance_table[i]->decay_channels[j]->decay_part[k]
+                     << "  ";
             }
             cout << endl;
         }
@@ -220,7 +220,7 @@ double particle_decay::get_particle_width(iSS_Hadron *part) {
             break;
         }
     }
-    return(width);
+    return (width);
 }
 
 //! This function checks whether the particle is stable.  A resonance whose
@@ -230,15 +230,14 @@ double particle_decay::get_particle_width(iSS_Hadron *part) {
 //! reported at the end of the run.
 int particle_decay::check_particle_stable(iSS_Hadron *part) {
     const int idx = find_index(part->pid);
-    if (idx < 0) return(0);  // perform_decays() stops on it
-    if (resonance_table[idx]->stable == 1) return(1);
+    if (idx < 0) return (0);  // perform_decays() stops on it
+    if (resonance_table[idx]->stable == 1) return (1);
     if (!has_reachable_channel(idx, part->mass)) {
         n_unreachable_.fetch_add(1, std::memory_order_relaxed);
-        return(1);
+        return (1);
     }
-    return(0);
+    return (0);
 }
-
 
 //! This function returns the electric charge of particle
 int particle_decay::get_particle_charge(int monval) {
@@ -249,7 +248,7 @@ int particle_decay::get_particle_charge(int monval) {
             break;
         }
     }
-    return(charge);
+    return (charge);
 }
 
 //! This function returns the baryon number of particle
@@ -261,7 +260,7 @@ int particle_decay::get_particle_baryon_number(int monval) {
             break;
         }
     }
-    return(baryon);
+    return (baryon);
 }
 
 //! This function returns the strange number of particle
@@ -273,9 +272,8 @@ int particle_decay::get_particle_strange_number(int monval) {
             break;
         }
     }
-    return(strange);
+    return (strange);
 }
-
 
 namespace {
 
@@ -289,22 +287,24 @@ const double kBroadWidth = 1e-4;
 
 //! two-body breakup momentum of M -> m1 m2 (0 below threshold)
 double breakup_momentum(double M, double m1, double m2) {
-    double t = (M*M - (m1 + m2)*(m1 + m2))*(M*M - (m1 - m2)*(m1 - m2));
-    return t > 0. ? sqrt(t)/(2.*M) : 0.;
+    double t =
+        (M * M - (m1 + m2) * (m1 + m2)) * (M * M - (m1 - m2) * (m1 - m2));
+    return t > 0. ? sqrt(t) / (2. * M) : 0.;
 }
 
 //! boost (E, px, py, pz) by the velocity (vx, vy, vz)
-void boost(double vx, double vy, double vz,
-           double &E, double &px, double &py, double &pz) {
-    double v2 = vx*vx + vy*vy + vz*vz;
+void boost(
+    double vx, double vy, double vz, double &E, double &px, double &py,
+    double &pz) {
+    double v2 = vx * vx + vy * vy + vz * vz;
     if (v2 < 1e-30) return;
-    double gamma = 1./sqrt(1. - v2);
-    double vp = vx*px + vy*py + vz*pz;
-    double coef = (gamma - 1.)*vp/v2 + gamma*E;
-    E = gamma*(E + vp);
-    px += coef*vx;
-    py += coef*vy;
-    pz += coef*vz;
+    double gamma = 1. / sqrt(1. - v2);
+    double vp = vx * px + vy * py + vz * pz;
+    double coef = (gamma - 1.) * vp / v2 + gamma * E;
+    E = gamma * (E + vp);
+    px += coef * vx;
+    py += coef * vy;
+    pz += coef * vz;
 }
 
 //! The mass at which to decay the mother: that of its stored four-momentum.
@@ -316,11 +316,12 @@ void boost(double vx, double vy, double vz,
 //! mass is kept.
 double rest_frame_mass(const iSS_Hadron &mother, double daughter_masses) {
     const double E = mother.E;
-    const double p2 = (static_cast<double>(mother.px)*mother.px
-                       + static_cast<double>(mother.py)*mother.py
-                       + static_cast<double>(mother.pz)*mother.pz);
-    const double m2 = E*E - p2;
-    if (m2 > daughter_masses*daughter_masses) return sqrt(m2);
+    const double p2 =
+        (static_cast<double>(mother.px) * mother.px
+         + static_cast<double>(mother.py) * mother.py
+         + static_cast<double>(mother.pz) * mother.pz);
+    const double m2 = E * E - p2;
+    if (m2 > daughter_masses * daughter_masses) return sqrt(m2);
     return mother.mass;
 }
 
@@ -328,36 +329,35 @@ double rest_frame_mass(const iSS_Hadron &mother, double daughter_masses) {
 //! the frame where it has its stored four-momentum P.  Written with P/M,
 //! not the velocity, so that it keeps its precision at large gamma; a set
 //! of daughters with total (M, 0) ends up with total P.
-void boost_from_rest_frame(const iSS_Hadron &mother, double M, double &E,
-                           double &px, double &py, double &pz) {
+void boost_from_rest_frame(
+    const iSS_Hadron &mother, double M, double &E, double &px, double &py,
+    double &pz) {
     const double PE = mother.E;
     const double Px = mother.px, Py = mother.py, Pz = mother.pz;
-    const double Pp = Px*px + Py*py + Pz*pz;
-    const double E_lab = (PE*E + Pp)/M;
-    const double coef = (E + Pp/(PE + M))/M;
+    const double Pp = Px * px + Py * py + Pz * pz;
+    const double E_lab = (PE * E + Pp) / M;
+    const double coef = (E + Pp / (PE + M)) / M;
     E = E_lab;
-    px += coef*Px;
-    py += coef*Py;
-    pz += coef*Pz;
+    px += coef * Px;
+    py += coef * Py;
+    pz += coef * Pz;
 }
 
 }  // namespace
-
 
 int particle_decay::find_index(int monval) const {
     auto it = table_index_.find(monval);
     return it == table_index_.end() ? -1 : it->second;
 }
 
-
 //! Decays through the strong interaction: its mass can be sampled when it
 //! is a daughter.  Widths below 0.1 MeV are electromagnetic or weak decays
 //! (pi0, eta, Sigma0: eV to keV), kept at their pole masses.
 bool particle_decay::is_broad(int idx) const {
-    return (resonance_table[idx]->stable == 0
-            && resonance_table[idx]->width > kBroadWidth);
+    return (
+        resonance_table[idx]->stable == 0
+        && resonance_table[idx]->width > kBroadWidth);
 }
-
 
 //! The lowest mass a broad daughter may be given: the lowest at which every
 //! one of its own decay channels is still reachable in the sense of
@@ -391,12 +391,11 @@ double particle_decay::compute_lowest_mass(int idx, vector<int> &state) {
         }
         lowest = std::max(lowest, sum);
     }
-    lowest = std::min(lowest + 2.*kMassMargin, pole);
+    lowest = std::min(lowest + 2. * kMassMargin, pole);
     lowest_mass_[idx] = lowest;
     state[idx] = 2;
     return lowest;
 }
-
 
 void particle_decay::prepare_channel_kinematics() {
     const int ntable = resonance_table.size();
@@ -409,8 +408,8 @@ void particle_decay::prepare_channel_kinematics() {
     vector<int> state(resonance_table.size(), 0);
     for (int i = 0; i < ntable; i++) compute_lowest_mass(i, state);
 
-    channel_kinematics_.assign(resonance_table.size(),
-                               vector<ChannelKinematics>());
+    channel_kinematics_.assign(
+        resonance_table.size(), vector<ChannelKinematics>());
     for (int i = 0; i < ntable; i++) {
         const particle_info *info = resonance_table[i];
         if (info->stable == 1) continue;
@@ -439,12 +438,13 @@ void particle_decay::prepare_channel_kinematics() {
                 }
                 kin.daughter_index.push_back(d);
                 // float, as in iSS_Hadron and the decay routines
-                kin.threshold_pole += static_cast<float>(
-                                            resonance_table[d]->mass);
+                kin.threshold_pole +=
+                    static_cast<float>(resonance_table[d]->mass);
                 // as the lower limits in sample_daughter_masses()
-                kin.threshold_min += (is_broad(d)
-                    ? lowest_mass_[d]
-                    : static_cast<float>(resonance_table[d]->mass));
+                kin.threshold_min +=
+                    (is_broad(d)
+                         ? lowest_mass_[d]
+                         : static_cast<float>(resonance_table[d]->mass));
                 if (is_broad(d)) kin.has_broad_daughter = true;
             }
             channel_kinematics_[i].push_back(kin);
@@ -471,32 +471,29 @@ void particle_decay::prepare_channel_kinematics() {
     }
 }
 
-
 //! Whether a mother of mass M can decay through a channel: either the
 //! channel is open at the daughters' pole masses, strictly, as the decay
 //! routines need, or its broad daughters can be given lower masses
 //! (sample_daughter_masses()).
-bool particle_decay::channel_reachable(const ChannelKinematics &channel,
-                                       double M) const {
+bool particle_decay::channel_reachable(
+    const ChannelKinematics &channel, double M) const {
     if (channel.daughter_index.size() < 2) return false;
     if (M > channel.threshold_pole) return true;
-    return (channel.has_broad_daughter
-            && M - kMassMargin > channel.threshold_min);
+    return (
+        channel.has_broad_daughter && M - kMassMargin > channel.threshold_min);
 }
-
 
 bool particle_decay::has_reachable_channel(int idx, double M) const {
     const particle_info *info = resonance_table[idx];
     const vector<ChannelKinematics> &kin = channel_kinematics_[idx];
     for (int i = 0; i < info->decays; i++) {
         if (info->decay_channels[i]->branching_ratio > 0.
-                && channel_reachable(kin[i], M)) {
+            && channel_reachable(kin[i], M)) {
             return true;
         }
     }
     return false;
 }
-
 
 //! Masses for the daughters of a channel that is closed at their pole
 //! masses: every broad daughter gets a mass from its (non-relativistic)
@@ -504,9 +501,9 @@ bool particle_decay::has_reachable_channel(int idx, double M) const {
 //! the set is accepted when the decay is open.  This is the Breit-Wigner
 //! tail through which the channel is reached; stable and narrow daughters
 //! keep their pole masses.
-void particle_decay::sample_daughter_masses(double M,
-        const ChannelKinematics &channel, vector<double> &masses,
-        RandomUtil::Random &ran) {
+void particle_decay::sample_daughter_masses(
+    double M, const ChannelKinematics &channel, vector<double> &masses,
+    RandomUtil::Random &ran) {
     const int n = masses.size();
     const double M_top = M - kMassMargin;
     vector<double> lo(n), hi(n);
@@ -524,12 +521,12 @@ void particle_decay::sample_daughter_masses(double M,
             int d = channel.daughter_index[k];
             if (is_broad(d)) {
                 double m0 = resonance_table[d]->mass;
-                double half_width = 0.5*resonance_table[d]->width;
+                double half_width = 0.5 * resonance_table[d]->width;
                 double a = atan2(lo[k] - m0, half_width);
                 double b = atan2(hi[k] - m0, half_width);
-                double theta = a + (b - a)*ran.rand_uniform();
-                trial[k] = std::min(std::max(m0 + half_width*tan(theta),
-                                             lo[k]), hi[k]);
+                double theta = a + (b - a) * ran.rand_uniform();
+                trial[k] = std::min(
+                    std::max(m0 + half_width * tan(theta), lo[k]), hi[k]);
             }
             sum += static_cast<float>(trial[k]);
         }
@@ -546,13 +543,12 @@ void particle_decay::sample_daughter_masses(double M,
         if (is_broad(channel.daughter_index[k])) n_broad++;
     for (int k = 0; k < n; k++) {
         if (is_broad(channel.daughter_index[k])) {
-            masses[k] = lo[k] + 0.5*(M_top - sum_lo)/n_broad;
+            masses[k] = lo[k] + 0.5 * (M_top - sum_lo) / n_broad;
         } else {
             masses[k] = lo[k];
         }
     }
 }
-
 
 //! Decays a resonance into one of its channels.  The channel is drawn with
 //! the probabilities of the table's branching ratios, normalised over the
@@ -567,14 +563,13 @@ void particle_decay::sample_daughter_masses(double M,
 //! two and three daughters use the original routines and random-number
 //! sequence; four and five use perform_n_body_decay().
 void particle_decay::perform_decays(
-            iSS_Hadron *mother, vector<iSS_Hadron>* daughter_list) {
+    iSS_Hadron *mother, vector<iSS_Hadron> *daughter_list) {
     perform_decays(mother, *daughter_list, *ran_gen_ptr);
 }
 
-
-void particle_decay::perform_decays(iSS_Hadron *mother,
-                                    vector<iSS_Hadron> &daughter_list,
-                                    RandomUtil::Random &ran) {
+void particle_decay::perform_decays(
+    iSS_Hadron *mother, vector<iSS_Hadron> &daughter_list,
+    RandomUtil::Random &ran) {
     const int idx = find_index(mother->pid);
     if (idx < 0) {
         cout << "[Error] particle_decay::perform_decays: particle "
@@ -619,14 +614,14 @@ void particle_decay::perform_decays(iSS_Hadron *mother,
         cumulated_branching_ratio += weight[i];
         if (cumulated_branching_ratio > target) break;
     }
-    const decay_channel_info *picked_channel = (
-                                mother_decay_info->decay_channels[picked]);
+    const decay_channel_info *picked_channel =
+        (mother_decay_info->decay_channels[picked]);
     const ChannelKinematics &channel = kin[picked];
     const int N_decay_part = std::abs(picked_channel->decay_Npart);
     masses.resize(N_decay_part);
     for (int k = 0; k < N_decay_part; k++) {
         masses[k] = static_cast<float>(
-                        resonance_table[channel.daughter_index[k]]->mass);
+            resonance_table[channel.daughter_index[k]]->mass);
     }
     if (!(M > channel.threshold_pole)) {
         sample_daughter_masses(M, channel, masses, ran);
@@ -639,8 +634,8 @@ void particle_decay::perform_decays(iSS_Hadron *mother,
     if (N_decay_part == 2) {
         perform_two_body_decay(mother, &daughters[0], &daughters[1], ran);
     } else if (N_decay_part == 3) {
-        perform_three_body_decay(mother, &daughters[0], &daughters[1],
-                                 &daughters[2], ran);
+        perform_three_body_decay(
+            mother, &daughters[0], &daughters[1], &daughters[2], ran);
     } else {
         perform_n_body_decay(mother, daughters, ran);
     }
@@ -649,16 +644,15 @@ void particle_decay::perform_decays(iSS_Hadron *mother,
     }
 }
 
-
 //! Uniform n-body phase space by the Raubold-Lynch method (GENBOD, as in
 //! ROOT's TGenPhaseSpace): the invariant masses M_k of the first k
 //! daughters are drawn from ordered uniform numbers and accepted with
 //! probability prod_k p*(M_k -> M_{k-1} m_k) over its maximum; each step is
 //! a two-body decay isotropic in the rest frame of M_k.  The daughters
 //! share the mother's decay point, as in the two- and three-body routines.
-void particle_decay::perform_n_body_decay(iSS_Hadron *mother,
-                                          vector<iSS_Hadron> &daughters,
-                                          RandomUtil::Random &ran) {
+void particle_decay::perform_n_body_decay(
+    iSS_Hadron *mother, vector<iSS_Hadron> &daughters,
+    RandomUtil::Random &ran) {
     const int n = daughters.size();
     vector<double> m(n);
     double m_sum = 0.;
@@ -693,52 +687,53 @@ void particle_decay::perform_n_body_decay(iSS_Hadron *mother,
         double sum = 0.;
         for (int k = 0; k < n; k++) {
             sum += m[k];
-            M_inv[k] = r[k]*T + sum;
+            M_inv[k] = r[k] * T + sum;
         }
         w = 1.;
         for (int k = 1; k < n; k++) {
             p_star[k] = breakup_momentum(M_inv[k], M_inv[k - 1], m[k]);
             w *= p_star[k];
         }
-    } while (ran.rand_uniform()*w_max > w);
+    } while (ran.rand_uniform() * w_max > w);
 
     // build up the daughters in the rest frame of the first k + 1 of them
     vector<double> E(n), px(n), py(n), pz(n);
     for (int k = 1; k < n; k++) {
-        double cos_theta = 2.*ran.rand_uniform() - 1.;
-        double sin_theta = sqrt(1. - cos_theta*cos_theta);
-        double phi = 2.*M_PI*ran.rand_uniform();
-        double ux = sin_theta*cos(phi);
-        double uy = sin_theta*sin(phi);
+        double cos_theta = 2. * ran.rand_uniform() - 1.;
+        double sin_theta = sqrt(1. - cos_theta * cos_theta);
+        double phi = 2. * M_PI * ran.rand_uniform();
+        double ux = sin_theta * cos(phi);
+        double uy = sin_theta * sin(phi);
         double uz = cos_theta;
         double p = p_star[k];
         if (k == 1) {
-            E[0] = sqrt(p*p + m[0]*m[0]);
-            px[0] = -p*ux;
-            py[0] = -p*uy;
-            pz[0] = -p*uz;
+            E[0] = sqrt(p * p + m[0] * m[0]);
+            px[0] = -p * ux;
+            py[0] = -p * uy;
+            pz[0] = -p * uz;
         } else {
             // daughters 0..k-1 move together against daughter k
-            double E_sub = sqrt(p*p + M_inv[k - 1]*M_inv[k - 1]);
-            double vx = -p*ux/E_sub, vy = -p*uy/E_sub, vz = -p*uz/E_sub;
-            for (int i = 0; i < k; i++) boost(vx, vy, vz, E[i], px[i], py[i],
-                                              pz[i]);
+            double E_sub = sqrt(p * p + M_inv[k - 1] * M_inv[k - 1]);
+            double vx = -p * ux / E_sub, vy = -p * uy / E_sub,
+                   vz = -p * uz / E_sub;
+            for (int i = 0; i < k; i++)
+                boost(vx, vy, vz, E[i], px[i], py[i], pz[i]);
         }
-        E[k] = sqrt(p*p + m[k]*m[k]);
-        px[k] = p*ux;
-        py[k] = p*uy;
-        pz[k] = p*uz;
+        E[k] = sqrt(p * p + m[k] * m[k]);
+        px[k] = p * ux;
+        py[k] = p * uy;
+        pz[k] = p * uz;
     }
 
     double life_time = 1e10;
     double M_width = get_particle_width(mother);
     if (M_width > 1e-10) {
-        double tau = mother->E/M*1./M_width;
-        life_time = -tau*log(ran.rand_uniform())*0.19733;  // fm
+        double tau = mother->E / M * 1. / M_width;
+        life_time = -tau * log(ran.rand_uniform()) * 0.19733;  // fm
     }
-    double vx = mother->px/mother->E;
-    double vy = mother->py/mother->E;
-    double vz = mother->pz/mother->E;
+    double vx = mother->px / mother->E;
+    double vy = mother->py / mother->E;
+    double vz = mother->pz / mother->E;
     for (int k = 0; k < n; k++) {
         boost_from_rest_frame(*mother, M, E[k], px[k], py[k], pz[k]);
         daughters[k].E = E[k];
@@ -746,9 +741,9 @@ void particle_decay::perform_n_body_decay(iSS_Hadron *mother,
         daughters[k].py = py[k];
         daughters[k].pz = pz[k];
         daughters[k].t = mother->t + life_time;
-        daughters[k].x = mother->x + vx*life_time;
-        daughters[k].y = mother->y + vy*life_time;
-        daughters[k].z = mother->z + vz*life_time;
+        daughters[k].x = mother->x + vx * life_time;
+        daughters[k].y = mother->y + vy * life_time;
+        daughters[k].z = mother->z + vz * life_time;
     }
 }
 
@@ -764,25 +759,21 @@ double particle_decay::get_particle_mass(int POI_monval) {
     }
     if (ipart == resonance_table.size() && mass < 1e-10) {
         cout << "[Error]:particle_decay::get_particle_mass(): "
-             << "Can not find particle with monval = " << POI_monval
-             << endl;
+             << "Can not find particle with monval = " << POI_monval << endl;
         exit(1);
     }
-    return(mass);
+    return (mass);
 }
 
 //! This function perform two body decay
-void particle_decay::perform_two_body_decay(iSS_Hadron *mother,
-                                            iSS_Hadron *daughter1,
-                                            iSS_Hadron *daughter2) {
+void particle_decay::perform_two_body_decay(
+    iSS_Hadron *mother, iSS_Hadron *daughter1, iSS_Hadron *daughter2) {
     perform_two_body_decay(mother, daughter1, daughter2, *ran_gen_ptr);
 }
 
-
-void particle_decay::perform_two_body_decay(iSS_Hadron *mother,
-                                            iSS_Hadron *daughter1,
-                                            iSS_Hadron *daughter2,
-                                            RandomUtil::Random &ran) {
+void particle_decay::perform_two_body_decay(
+    iSS_Hadron *mother, iSS_Hadron *daughter1, iSS_Hadron *daughter2,
+    RandomUtil::Random &ran) {
     double M_pole = mother->mass;
     double M_width = get_particle_width(mother);
     double m1 = daughter1->mass;
@@ -794,31 +785,31 @@ void particle_decay::perform_two_body_decay(iSS_Hadron *mother,
         cout << "M = " << M_pole << ", m1 = " << m1 << ", m2 = " << m2 << endl;
         exit(1);
     }
-    //double M_sampled = sample_breit_wigner(M_pole, M_width, M_min);
+    // double M_sampled = sample_breit_wigner(M_pole, M_width, M_min);
     const double M_sampled = rest_frame_mass(*mother, M_min);
-    double temp = M_sampled*M_sampled - m1*m1 - m2*m2;
-    double p_lrf = sqrt(temp*temp - 4*m1*m1*m2*m2)/(2*M_sampled);
+    double temp = M_sampled * M_sampled - m1 * m1 - m2 * m2;
+    double p_lrf = sqrt(temp * temp - 4 * m1 * m1 * m2 * m2) / (2 * M_sampled);
 
     // randomly pick emission angle
-    double phi = ran.rand_uniform()*2*M_PI;
-    double cos_theta = 2.*(ran.rand_uniform() - 0.5);
-    double sin_theta = sqrt(1. - cos_theta*cos_theta);
+    double phi = ran.rand_uniform() * 2 * M_PI;
+    double cos_theta = 2. * (ran.rand_uniform() - 0.5);
+    double sin_theta = sqrt(1. - cos_theta * cos_theta);
 
     // compute daughter particles' energy and momentum in the rest frame
-    double E1_lrf = sqrt(p_lrf*p_lrf + m1*m1);
-    double p1_lrf_x = p_lrf*sin_theta*cos(phi);
-    double p1_lrf_y = p_lrf*sin_theta*sin(phi);
-    double p1_lrf_z = p_lrf*cos_theta;
-    double E2_lrf = sqrt(p_lrf*p_lrf + m2*m2);
+    double E1_lrf = sqrt(p_lrf * p_lrf + m1 * m1);
+    double p1_lrf_x = p_lrf * sin_theta * cos(phi);
+    double p1_lrf_y = p_lrf * sin_theta * sin(phi);
+    double p1_lrf_z = p_lrf * cos_theta;
+    double E2_lrf = sqrt(p_lrf * p_lrf + m2 * m2);
     double p2_lrf_x = -p1_lrf_x;
     double p2_lrf_y = -p1_lrf_y;
     double p2_lrf_z = -p1_lrf_z;
-    
+
     // boost to the frame of the mother's four-momentum
-    boost_from_rest_frame(*mother, M_sampled, E1_lrf, p1_lrf_x, p1_lrf_y,
-                          p1_lrf_z);
-    boost_from_rest_frame(*mother, M_sampled, E2_lrf, p2_lrf_x, p2_lrf_y,
-                          p2_lrf_z);
+    boost_from_rest_frame(
+        *mother, M_sampled, E1_lrf, p1_lrf_x, p1_lrf_y, p1_lrf_z);
+    boost_from_rest_frame(
+        *mother, M_sampled, E2_lrf, p2_lrf_x, p2_lrf_y, p2_lrf_z);
     daughter1->E = E1_lrf;
     daughter1->px = p1_lrf_x;
     daughter1->py = p1_lrf_y;
@@ -831,38 +822,33 @@ void particle_decay::perform_two_body_decay(iSS_Hadron *mother,
     double life_time = 1e10;
     if (M_width > 1e-10) {
         // compute life-time = gamma*1/\Gamma
-        double tau0 = mother->E/(M_sampled)*1./(M_width);
-        life_time = -tau0*log(ran.rand_uniform())*0.19733;  // convert to fm
+        double tau0 = mother->E / (M_sampled) * 1. / (M_width);
+        life_time = -tau0 * log(ran.rand_uniform()) * 0.19733;  // convert to fm
     }
 
     daughter1->t = mother->t + life_time;
-    daughter1->x = mother->x + mother->px/mother->E*life_time;
-    daughter1->y = mother->y + mother->py/mother->E*life_time;
-    daughter1->z = mother->z + mother->pz/mother->E*life_time;
+    daughter1->x = mother->x + mother->px / mother->E * life_time;
+    daughter1->y = mother->y + mother->py / mother->E * life_time;
+    daughter1->z = mother->z + mother->pz / mother->E * life_time;
     daughter2->t = mother->t + life_time;
-    daughter2->x = mother->x + mother->px/mother->E*life_time;
-    daughter2->y = mother->y + mother->py/mother->E*life_time;
-    daughter2->z = mother->z + mother->pz/mother->E*life_time;
+    daughter2->x = mother->x + mother->px / mother->E * life_time;
+    daughter2->y = mother->y + mother->py / mother->E * life_time;
+    daughter2->z = mother->z + mother->pz / mother->E * life_time;
 
     return;
 }
 
-
 //! This function perform 3 body decays
-void particle_decay::perform_three_body_decay(iSS_Hadron *mother,
-                                              iSS_Hadron *daughter1,
-                                              iSS_Hadron *daughter2,
-                                              iSS_Hadron *daughter3) {
-    perform_three_body_decay(mother, daughter1, daughter2, daughter3,
-                             *ran_gen_ptr);
+void particle_decay::perform_three_body_decay(
+    iSS_Hadron *mother, iSS_Hadron *daughter1, iSS_Hadron *daughter2,
+    iSS_Hadron *daughter3) {
+    perform_three_body_decay(
+        mother, daughter1, daughter2, daughter3, *ran_gen_ptr);
 }
 
-
-void particle_decay::perform_three_body_decay(iSS_Hadron *mother,
-                                              iSS_Hadron *daughter1,
-                                              iSS_Hadron *daughter2,
-                                              iSS_Hadron *daughter3,
-                                              RandomUtil::Random &ran) {
+void particle_decay::perform_three_body_decay(
+    iSS_Hadron *mother, iSS_Hadron *daughter1, iSS_Hadron *daughter2,
+    iSS_Hadron *daughter3, RandomUtil::Random &ran) {
     double M_pole = mother->mass;
     double M_width = get_particle_width(mother);
     double m1 = daughter1->mass;
@@ -879,76 +865,85 @@ void particle_decay::perform_three_body_decay(iSS_Hadron *mother,
              << endl;
         exit(1);
     }
-    //double M_sampled = sample_breit_wigner(M_pole, M_width, M_min);
+    // double M_sampled = sample_breit_wigner(M_pole, M_width, M_min);
     const double M_sampled = rest_frame_mass(*mother, M_min);
     // generate lrf E1, E2, and theta12 using accept and reject method
     double E1_lrf, E2_lrf, E3_lrf, p1_lrf, p2_lrf, cos12_lrf;
     do {
         do {
-            E1_lrf = ran.rand_uniform()*(M_sampled - m1 - m2 - m3) + m1;
-            E2_lrf = ran.rand_uniform()*(M_sampled - m1 - m2 - m3) + m2;
+            E1_lrf = ran.rand_uniform() * (M_sampled - m1 - m2 - m3) + m1;
+            E2_lrf = ran.rand_uniform() * (M_sampled - m1 - m2 - m3) + m2;
         } while (E1_lrf + E2_lrf > M_sampled);
-        p1_lrf = sqrt(E1_lrf*E1_lrf - m1*m1);
-        p2_lrf = sqrt(E2_lrf*E2_lrf - m2*m2);
+        p1_lrf = sqrt(E1_lrf * E1_lrf - m1 * m1);
+        p2_lrf = sqrt(E2_lrf * E2_lrf - m2 * m2);
         E3_lrf = M_sampled - E1_lrf - E2_lrf;
-        cos12_lrf = (E3_lrf*E3_lrf - p1_lrf*p1_lrf - p2_lrf*p2_lrf - m3*m3)
-                     /(2.*p1_lrf*p2_lrf);
-    } while (cos12_lrf < - 1.0 || cos12_lrf > 1.0);
+        cos12_lrf =
+            (E3_lrf * E3_lrf - p1_lrf * p1_lrf - p2_lrf * p2_lrf - m3 * m3)
+            / (2. * p1_lrf * p2_lrf);
+    } while (cos12_lrf < -1.0 || cos12_lrf > 1.0);
     // now we get the a good sample
 
     // sample the lifetime
     double life_time = 1e10;
     if (M_width > 1e-10) {
-        double tau = mother->E/(M_sampled)*1./M_width;
-        life_time = -tau*log(ran.rand_uniform())*0.19733;  // convert unit to fm
+        double tau = mother->E / (M_sampled) * 1. / M_width;
+        life_time =
+            -tau * log(ran.rand_uniform()) * 0.19733;  // convert unit to fm
     }
     // compute the decay position
     double decay_time = mother->t + life_time;
-    double decay_x = mother->x + mother->px/mother->E*life_time;
-    double decay_y = mother->y + mother->py/mother->E*life_time;
-    double decay_z = mother->z + mother->pz/mother->E*life_time;
+    double decay_x = mother->x + mother->px / mother->E * life_time;
+    double decay_y = mother->y + mother->py / mother->E * life_time;
+    double decay_z = mother->z + mother->pz / mother->E * life_time;
 
     // compute the momentum of decay daughters
-    double tp2_lrf_x = p2_lrf*sqrt(1. - cos12_lrf*cos12_lrf);
-    double tp2_lrf_z = p2_lrf*cos12_lrf;
-    double tp3_lrf_x = - tp2_lrf_x;
-    double tp3_lrf_z = - (p1_lrf + tp2_lrf_z); 
-    double phi = 2.*M_PI*ran.rand_uniform();
-    double ksi = 2.*M_PI*ran.rand_uniform();
-    double cos_theta = 2.*ran.rand_uniform() - 1.0;
+    double tp2_lrf_x = p2_lrf * sqrt(1. - cos12_lrf * cos12_lrf);
+    double tp2_lrf_z = p2_lrf * cos12_lrf;
+    double tp3_lrf_x = -tp2_lrf_x;
+    double tp3_lrf_z = -(p1_lrf + tp2_lrf_z);
+    double phi = 2. * M_PI * ran.rand_uniform();
+    double ksi = 2. * M_PI * ran.rand_uniform();
+    double cos_theta = 2. * ran.rand_uniform() - 1.0;
 
     double sin_phi = sin(phi);
     double cos_phi = cos(phi);
     double sin_ksi = sin(ksi);
     double cos_ksi = cos(ksi);
-    double sin_theta = sqrt(1. - cos_theta*cos_theta);
+    double sin_theta = sqrt(1. - cos_theta * cos_theta);
 
-    double p1_lrf_x = - p1_lrf*sin_theta*cos_ksi;
-    double p1_lrf_y = p1_lrf*sin_theta*sin_ksi;
-    double p1_lrf_z = p1_lrf*cos_theta;
-    E1_lrf = sqrt(m1*m1 + p1_lrf_x*p1_lrf_x
-                  + p1_lrf_y*p1_lrf_y + p1_lrf_z*p1_lrf_z);
-    double p2_lrf_x = (tp2_lrf_x*(cos_phi*cos_theta*cos_ksi - sin_phi*sin_ksi)
-                       - tp2_lrf_z*sin_theta*cos_ksi);
-    double p2_lrf_y = (tp2_lrf_x*(-cos_phi*cos_theta*sin_ksi - sin_phi*cos_ksi)
-                       + tp2_lrf_z*sin_theta*sin_ksi);
-    double p2_lrf_z = tp2_lrf_x*(cos_phi*sin_theta) + tp2_lrf_z*cos_theta;
-    E2_lrf = sqrt(m2*m2 + p2_lrf_x*p2_lrf_x
-                  + p2_lrf_y*p2_lrf_y + p2_lrf_z*p2_lrf_z);
-    double p3_lrf_x = (tp3_lrf_x*(cos_phi*cos_theta*cos_ksi - sin_phi*sin_ksi)
-                       - tp3_lrf_z*sin_theta*cos_ksi);
-    double p3_lrf_y = (tp3_lrf_x*(-cos_phi*cos_theta*sin_ksi - sin_phi*cos_ksi)
-                       + tp3_lrf_z*(sin_theta*sin_ksi));
-    double p3_lrf_z = tp3_lrf_x*cos_phi*sin_theta + tp3_lrf_z*cos_theta;
-    E3_lrf = sqrt(m3*m3 + p3_lrf_x*p3_lrf_x
-                  + p3_lrf_y*p3_lrf_y + p3_lrf_z*p3_lrf_z);
+    double p1_lrf_x = -p1_lrf * sin_theta * cos_ksi;
+    double p1_lrf_y = p1_lrf * sin_theta * sin_ksi;
+    double p1_lrf_z = p1_lrf * cos_theta;
+    E1_lrf = sqrt(
+        m1 * m1 + p1_lrf_x * p1_lrf_x + p1_lrf_y * p1_lrf_y
+        + p1_lrf_z * p1_lrf_z);
+    double p2_lrf_x =
+        (tp2_lrf_x * (cos_phi * cos_theta * cos_ksi - sin_phi * sin_ksi)
+         - tp2_lrf_z * sin_theta * cos_ksi);
+    double p2_lrf_y =
+        (tp2_lrf_x * (-cos_phi * cos_theta * sin_ksi - sin_phi * cos_ksi)
+         + tp2_lrf_z * sin_theta * sin_ksi);
+    double p2_lrf_z = tp2_lrf_x * (cos_phi * sin_theta) + tp2_lrf_z * cos_theta;
+    E2_lrf = sqrt(
+        m2 * m2 + p2_lrf_x * p2_lrf_x + p2_lrf_y * p2_lrf_y
+        + p2_lrf_z * p2_lrf_z);
+    double p3_lrf_x =
+        (tp3_lrf_x * (cos_phi * cos_theta * cos_ksi - sin_phi * sin_ksi)
+         - tp3_lrf_z * sin_theta * cos_ksi);
+    double p3_lrf_y =
+        (tp3_lrf_x * (-cos_phi * cos_theta * sin_ksi - sin_phi * cos_ksi)
+         + tp3_lrf_z * (sin_theta * sin_ksi));
+    double p3_lrf_z = tp3_lrf_x * cos_phi * sin_theta + tp3_lrf_z * cos_theta;
+    E3_lrf = sqrt(
+        m3 * m3 + p3_lrf_x * p3_lrf_x + p3_lrf_y * p3_lrf_y
+        + p3_lrf_z * p3_lrf_z);
 
-    boost_from_rest_frame(*mother, M_sampled, E1_lrf, p1_lrf_x, p1_lrf_y,
-                          p1_lrf_z);
-    boost_from_rest_frame(*mother, M_sampled, E2_lrf, p2_lrf_x, p2_lrf_y,
-                          p2_lrf_z);
-    boost_from_rest_frame(*mother, M_sampled, E3_lrf, p3_lrf_x, p3_lrf_y,
-                          p3_lrf_z);
+    boost_from_rest_frame(
+        *mother, M_sampled, E1_lrf, p1_lrf_x, p1_lrf_y, p1_lrf_z);
+    boost_from_rest_frame(
+        *mother, M_sampled, E2_lrf, p2_lrf_x, p2_lrf_y, p2_lrf_z);
+    boost_from_rest_frame(
+        *mother, M_sampled, E3_lrf, p3_lrf_x, p3_lrf_y, p3_lrf_z);
 
     daughter1->E = E1_lrf;
     daughter1->px = p1_lrf_x;
@@ -982,28 +977,26 @@ void particle_decay::perform_three_body_decay(iSS_Hadron *mother,
 
 //! This function sample mother particle mass according to breit-wigner
 //! distribution
-double particle_decay::sample_breit_wigner(double mass, double width,
-                                           double M_min) {
+double particle_decay::sample_breit_wigner(
+    double mass, double width, double M_min) {
     return sample_breit_wigner(mass, width, M_min, *ran_gen_ptr);
 }
 
-
-double particle_decay::sample_breit_wigner(double mass, double width,
-                                           double M_min,
-                                           RandomUtil::Random &ran) {
+double particle_decay::sample_breit_wigner(
+    double mass, double width, double M_min, RandomUtil::Random &ran) {
     // this function sample the Breit Wigner distribution for the mass
     // particle mass sampled is >= M_min
     // From Wiki: https://en.wikipedia.org/wiki/Cauchy_distribution
     // The CDF of BreitWigner (or Cauchy) distribution is
     // y = 1/pi arctan((x-x0)/gamma) + 1/2
-    // The inverse CDF is 
+    // The inverse CDF is
     // x = x0 + gamma*tan(pi*(y - 1/2))
 
     // compute the minimum probability given by M_min
-    double p_min = atan2((M_min - mass), width/2.)/M_PI + 0.5;
+    double p_min = atan2((M_min - mass), width / 2.) / M_PI + 0.5;
     // generate a random number from p_min to 1
-    double y = (1. - p_min)*ran.rand_uniform() + p_min;
+    double y = (1. - p_min) * ran.rand_uniform() + p_min;
     // compute the corresponding sampled mass
-    double mass_sampled = mass + width/2.*tan(M_PI*(y - 0.5));
-    return(mass_sampled);
+    double mass_sampled = mass + width / 2. * tan(M_PI * (y - 0.5));
+    return (mass_sampled);
 }

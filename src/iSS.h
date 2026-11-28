@@ -1,22 +1,22 @@
 #ifndef ISS_H
 #define ISS_H
 
+#include <functional>
+#include <memory>
 #include <string>
 #include <vector>
-#include <memory>
-#include <functional>
 
-#include "data_struct.h"
-#include "ParameterReader.h"
-#include "readindata.h"
-#include "emissionfunction.h"
-#include "Random.h"
-#include "pretty_ostream.h"
 #include "FSSW.h"
+#include "ParameterReader.h"
+#include "Random.h"
+#include "data_struct.h"
+#include "emissionfunction.h"
+#include "pretty_ostream.h"
+#include "readindata.h"
 #include "spin_polarization.h"
 
 class iSS {
- private:
+  private:
     const std::string path_;
     const std::string table_path_;
     const std::string particle_table_path_;
@@ -47,16 +47,17 @@ class iSS {
     bool has_samples_for_checks();
     void stream_transport_events(
         const char *name,
-        const std::function<std::vector<iSS_Hadron>(const std::vector<iSS_Hadron> &)> &evolve,
+        const std::function<
+            std::vector<iSS_Hadron>(const std::vector<iSS_Hadron> &)> &evolve,
         const long long *collision_attempts);
     struct SampleChecks;
     void write_sample_reconstruction(const SampleChecks &checks);
 
- public:
-    iSS(std::string path, std::string table_path="iSS_tables",
-        std::string particle_table_path="iSS_tables",
-        std::string inputfile="iSS_parameters.dat",
-        std::string surface_filename="surface.dat");
+  public:
+    iSS(std::string path, std::string table_path = "iSS_tables",
+        std::string particle_table_path = "iSS_tables",
+        std::string inputfile = "iSS_parameters.dat",
+        std::string surface_filename = "surface.dat");
     ~iSS();
 
     ParameterReader *paraRdr_ptr;
@@ -88,7 +89,7 @@ class iSS {
         return (*get_hadron_list_iev(iev))[ipart];
     }
 
-    std::vector<iSS_Hadron>* get_hadron_list_iev(int iev) {
+    std::vector<iSS_Hadron> *get_hadron_list_iev(int iev) {
         if (!transported_events_.empty()) return &transported_events_.at(iev);
         if (paraRdr_ptr->getVal("MC_sampling") == 4) {
             return spectra_sampler_->get_hadron_list_iev(iev);
@@ -101,11 +102,10 @@ class iSS {
     // this function transform all the variables to local rest frame of the
     // fluid cell and trasform them to the t-z coordinate
     void transform_to_local_rest_frame(
-                std::vector<FO_surf> &FOsurf_ptr,
-                std::vector<FO_surf_LRF> &FOsurf_LRF_ptr);
+        std::vector<FO_surf> &FOsurf_ptr,
+        std::vector<FO_surf_LRF> &FOsurf_LRF_ptr);
     void computeFOSurfTmunu(std::vector<FO_surf> &FOsurf_ptr);
     void getParticleQuantumNumbers(long monval, std::array<int, 3> &Qarr);
 };
-
 
 #endif  // ISS_H

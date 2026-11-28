@@ -1,13 +1,14 @@
 // Copyright @ Chun Shen 2020
 
-#include <stdlib.h>
-#include <cmath>
-#include <iostream>
 #include "FermionMomentumSampler.h"
 
+#include <stdlib.h>
+
+#include <cmath>
+#include <iostream>
+
 FermionMomentumSampler::FermionMomentumSampler(
-                std::shared_ptr<RandomUtil::Random> ran_gen,
-                double m0, int trunc_order) {
+    std::shared_ptr<RandomUtil::Random> ran_gen, double m0, int trunc_order) {
     m0_ = m0;
     trunc_order_ = trunc_order;
     ran_gen_ptr_ = ran_gen;
@@ -15,12 +16,12 @@ FermionMomentumSampler::FermionMomentumSampler(
     double E_tilde_min = m0_;
     double E_tilde_max = E_tilde_min + 40.;
     double dE_tilde = 0.02;
-    int npoints = (E_tilde_max - E_tilde_min)/dE_tilde + 1;
+    int npoints = (E_tilde_max - E_tilde_min) / dE_tilde + 1;
     Etilde_.resize(npoints);
     cdfTable_.resize(npoints);
     tb_len_ = npoints;
     for (int i = 0; i < npoints; i++) {
-        const double E_tilde_local = E_tilde_min + i*dE_tilde;
+        const double E_tilde_local = E_tilde_min + i * dE_tilde;
         Etilde_[i] = E_tilde_local;
         cdfTable_[i][0] = CDF_0(E_tilde_local);
         cdfTable_[i][1] = CDF_1(E_tilde_local);
@@ -28,50 +29,45 @@ FermionMomentumSampler::FermionMomentumSampler(
     }
 }
 
-
 double FermionMomentumSampler::CDF_0(const double Etilde) const {
-    return(CDF_0(Etilde, m0_));
+    return (CDF_0(Etilde, m0_));
 }
 
-
-double FermionMomentumSampler::CDF_0(const double Etilde,
-                                     const double mtilde) const {
+double FermionMomentumSampler::CDF_0(
+    const double Etilde, const double mtilde) const {
     double res = 0.;
     if (trunc_order_ > 5) {
-        res = - exp(mtilde)*log((1. + exp(-Etilde))/(1. + exp(-mtilde)));
+        res = -exp(mtilde) * log((1. + exp(-Etilde)) / (1. + exp(-mtilde)));
     } else {
         int sign = 1;
         for (int n = 0; n < trunc_order_; n++) {
             int n1 = n + 1;
-            res += (sign/n1)*exp(-mtilde*n)*(1. - exp((mtilde - Etilde)*n1));
+            res += (sign / n1) * exp(-mtilde * n)
+                   * (1. - exp((mtilde - Etilde) * n1));
             sign *= -1;
         }
     }
-    return(res);
+    return (res);
 }
-
 
 double FermionMomentumSampler::CDF_1(const double Etilde) const {
-    return(CDF_1(Etilde, m0_));
+    return (CDF_1(Etilde, m0_));
 }
 
-
-double FermionMomentumSampler::CDF_1(const double Etilde,
-                                     const double mtilde) const {
-    return evaluate_cdf_terms<true, false, true>(Etilde, mtilde, trunc_order_)[0];
+double FermionMomentumSampler::CDF_1(
+    const double Etilde, const double mtilde) const {
+    return evaluate_cdf_terms<true, false, true>(
+        Etilde, mtilde, trunc_order_)[0];
 }
-
 
 double FermionMomentumSampler::CDF_2(const double Etilde) const {
-    return(CDF_2(Etilde, m0_));
+    return (CDF_2(Etilde, m0_));
 }
 
-
-double FermionMomentumSampler::CDF_2(const double Etilde,
-                                     const double mtilde) const {
+double FermionMomentumSampler::CDF_2(
+    const double Etilde, const double mtilde) const {
     return evaluate_cdf_terms<false, true>(Etilde, mtilde, trunc_order_)[1];
 }
-
 
 std::array<double, 2> FermionMomentumSampler::CDF_12(double Etilde) const {
     return evaluate_cdf_terms<true, true, true>(Etilde, m0_, trunc_order_);

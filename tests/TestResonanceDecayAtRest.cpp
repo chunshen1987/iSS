@@ -13,7 +13,7 @@ int main() {
     bool saw_two_body = false;
     bool saw_three_body = false;
     for (const int pid : {113, 223}) {
-        iSS_Hadron mother{};
+        iSS_Hadron mother {};
         mother.pid = pid;
         mother.mass = decayer.get_particle_mass(pid);
         mother.E = mother.mass;
@@ -22,7 +22,7 @@ int main() {
             decayer.perform_decays(&mother, &daughters);
             saw_two_body |= daughters.size() == 2;
             saw_three_body |= daughters.size() == 3;
-            std::array<double, 4> sum{};
+            std::array<double, 4> sum {};
             for (const auto &daughter : daughters) {
                 sum[0] += daughter.E;
                 sum[1] += daughter.px;
@@ -31,7 +31,8 @@ int main() {
             }
             const std::array<double, 4> expected = {mother.E, 0., 0., 0.};
             for (std::size_t i = 0; i < sum.size(); ++i) {
-                if (!std::isfinite(sum[i]) || std::abs(sum[i] - expected[i]) > 1e-6) {
+                if (!std::isfinite(sum[i])
+                    || std::abs(sum[i] - expected[i]) > 1e-6) {
                     std::cerr << "Invalid decay at rest for " << pid << '\n';
                     return 1;
                 }
@@ -49,19 +50,19 @@ int main() {
         const double mass = decayer.get_particle_mass(pid);
         for (const double gamma : {3., 30., 300.}) {
             for (int trial = 0; trial < 200; ++trial) {
-                const double p = mass*std::sqrt(gamma*gamma - 1.);
-                const double cos_theta = -1. + 2.*(trial + 0.5)/200.;
-                const double sin_theta = std::sqrt(1. - cos_theta*cos_theta);
-                iSS_Hadron mother{};
+                const double p = mass * std::sqrt(gamma * gamma - 1.);
+                const double cos_theta = -1. + 2. * (trial + 0.5) / 200.;
+                const double sin_theta = std::sqrt(1. - cos_theta * cos_theta);
+                iSS_Hadron mother {};
                 mother.pid = pid;
                 mother.mass = static_cast<float>(mass);
-                mother.px = static_cast<float>(p*sin_theta*std::cos(trial));
-                mother.py = static_cast<float>(p*sin_theta*std::sin(trial));
-                mother.pz = static_cast<float>(p*cos_theta);
-                mother.E = static_cast<float>(std::sqrt(mass*mass + p*p));
+                mother.px = static_cast<float>(p * sin_theta * std::cos(trial));
+                mother.py = static_cast<float>(p * sin_theta * std::sin(trial));
+                mother.pz = static_cast<float>(p * cos_theta);
+                mother.E = static_cast<float>(std::sqrt(mass * mass + p * p));
                 std::vector<iSS_Hadron> daughters;
                 decayer.perform_decays(&mother, &daughters);
-                std::array<double, 4> sum{};
+                std::array<double, 4> sum {};
                 for (const auto &daughter : daughters) {
                     sum[0] += daughter.E;
                     sum[1] += daughter.px;
@@ -72,11 +73,11 @@ int main() {
                     mother.E, mother.px, mother.py, mother.pz};
                 for (std::size_t i = 0; i < sum.size(); ++i) {
                     if (!std::isfinite(sum[i])
-                            || std::abs(sum[i] - expected[i]) > 1e-6*mother.E) {
-                        std::cerr << "Decay of " << pid << " at gamma = "
-                                  << gamma << " does not conserve component "
-                                  << i << ": " << sum[i] << " vs "
-                                  << expected[i] << '\n';
+                        || std::abs(sum[i] - expected[i]) > 1e-6 * mother.E) {
+                        std::cerr
+                            << "Decay of " << pid << " at gamma = " << gamma
+                            << " does not conserve component " << i << ": "
+                            << sum[i] << " vs " << expected[i] << '\n';
                         return 1;
                     }
                 }

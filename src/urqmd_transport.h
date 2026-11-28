@@ -7,7 +7,7 @@
 #include "data_struct.h"
 
 class UrqmdTransport {
- public:
+  public:
     struct Result {
         std::vector<iSS_Hadron> particles;
         int collision_attempts = 0;
@@ -20,10 +20,11 @@ class UrqmdTransport {
     UrqmdTransport(double duration, double max_step, int seed);
     ~UrqmdTransport();
 
-    // An empty sample returns an empty result and leaves the RNG streams intact.
+    // An empty sample returns an empty result and leaves the RNG streams
+    // intact.
     Result evolve(const std::vector<iSS_Hadron> &event);
 
- private:
+  private:
     struct State;
     std::unique_ptr<State> state_;
 };

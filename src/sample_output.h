@@ -13,28 +13,30 @@
 
 namespace iSS_data {
 
-[[noreturn]] inline void sample_output_error(const std::string &filename,
-                                             const char *reason) {
+[[noreturn]] inline void sample_output_error(
+    const std::string &filename, const char *reason) {
     std::cerr << "[Error] Sample output " << filename << ": " << reason << '\n';
     std::exit(1);
 }
 
 class BinarySampleWriter {
- public:
+  public:
     explicit BinarySampleWriter(const std::string &filename)
-        : filename_(filename), output_(filename, std::ios::binary),
-          buffer_(4096*record_bytes) {
+        : filename_(filename),
+          output_(filename, std::ios::binary),
+          buffer_(4096 * record_bytes) {
         if (!output_) sample_output_error(filename_, "cannot open file");
     }
 
     void write(const std::vector<iSS_Hadron> &event) {
         const int count = event.size();
-        output_.write(reinterpret_cast<const char*>(&count), sizeof(count));
+        output_.write(reinterpret_cast<const char *>(&count), sizeof(count));
         std::size_t buffered = 0;
         for (const auto &particle : event) {
             const float values[] = {
-                particle.mass, particle.t, particle.x, particle.y, particle.z,
-                particle.E, particle.px, particle.py, particle.pz,
+                particle.mass, particle.t,  particle.x,
+                particle.y,    particle.z,  particle.E,
+                particle.px,   particle.py, particle.pz,
             };
             char *record = buffer_.data() + buffered;
             std::memcpy(record, &particle.pid, sizeof(int));
@@ -58,16 +60,16 @@ class BinarySampleWriter {
         if (!output_) sample_output_error(filename_, "write failed");
     }
 
- private:
+  private:
     // Serialize explicitly, independent of iSS_Hadron padding.
-    static constexpr std::size_t record_bytes = sizeof(int) + 9*sizeof(float);
+    static constexpr std::size_t record_bytes = sizeof(int) + 9 * sizeof(float);
     std::string filename_;
     std::ofstream output_;
     std::vector<char> buffer_;
 };
 
 class GzipSampleWriter {
- public:
+  public:
     explicit GzipSampleWriter(const std::string &filename)
         : filename_(filename), output_(gzopen(filename.c_str(), "wb")) {
         if (!output_) sample_output_error(filename_, "cannot open file");
@@ -81,12 +83,17 @@ class GzipSampleWriter {
     GzipSampleWriter &operator=(const GzipSampleWriter &) = delete;
 
     void write(const std::vector<iSS_Hadron> &event) {
-        if (gzprintf(output_, "%d \n", static_cast<int>(event.size())) <= 0) fail();
+        if (gzprintf(output_, "%d \n", static_cast<int>(event.size())) <= 0)
+            fail();
         for (const auto &particle : event) {
-            if (gzprintf(output_, "%d %.7e %.7e %.7e %.7e %.7e %.7e %.7e %.7e %.7e\n",
-                         particle.pid, particle.mass, particle.t, particle.x,
-                         particle.y, particle.z, particle.E, particle.px,
-                         particle.py, particle.pz) <= 0) fail();
+            if (gzprintf(
+                    output_,
+                    "%d %.7e %.7e %.7e %.7e %.7e %.7e %.7e %.7e %.7e\n",
+                    particle.pid, particle.mass, particle.t, particle.x,
+                    particle.y, particle.z, particle.E, particle.px,
+                    particle.py, particle.pz)
+                <= 0)
+                fail();
         }
     }
 
@@ -100,7 +107,7 @@ class GzipSampleWriter {
         if (result != Z_OK) sample_output_error(filename_, "write failed");
     }
 
- private:
+  private:
     [[noreturn]] void fail() {
         gzclose(output_);
         sample_output_error(filename_, "write failed");
@@ -111,16 +118,16 @@ class GzipSampleWriter {
 };
 
 inline void write_binary_samples(
-        const std::string &filename,
-        const std::vector<std::vector<iSS_Hadron>*> &events) {
+    const std::string &filename,
+    const std::vector<std::vector<iSS_Hadron> *> &events) {
     BinarySampleWriter output(filename);
     for (const auto *event : events) output.write(*event);
     output.close();
 }
 
 inline void write_gzip_samples(
-        const std::string &filename,
-        const std::vector<std::vector<iSS_Hadron>*> &events) {
+    const std::string &filename,
+    const std::vector<std::vector<iSS_Hadron> *> &events) {
     GzipSampleWriter output(filename);
     for (const auto *event : events) output.write(*event);
     output.close();

@@ -7,7 +7,7 @@
 #include "data_struct.h"
 
 class SmashTransport {
- public:
+  public:
     static bool available() noexcept;
 
     // Absolute end time in the sampling frame, in fm/c.
@@ -16,7 +16,7 @@ class SmashTransport {
 
     std::vector<iSS_Hadron> evolve(const std::vector<iSS_Hadron> &event);
 
- private:
+  private:
     struct State;
     std::unique_ptr<State> state_;
 };

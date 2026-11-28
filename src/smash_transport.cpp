@@ -25,9 +25,9 @@ namespace {
 std::mutex smash_mutex;
 
 class InMemoryList : public smash::ListModus {
- public:
-    InMemoryList(smash::Configuration config,
-                 const smash::ExperimentParameters &) {
+  public:
+    InMemoryList(
+        smash::Configuration config, const smash::ExperimentParameters &) {
         config.take(smash::InputKeys::modi_list_optionalQuantities);
     }
 
@@ -39,8 +39,8 @@ class InMemoryList : public smash::ListModus {
         pending_ = std::move(particles);
     }
 
-    double initial_conditions(smash::Particles *particles,
-                              const smash::ExperimentParameters &) {
+    double initial_conditions(
+        smash::Particles *particles, const smash::ExperimentParameters &) {
         double first_time = std::numeric_limits<double>::infinity();
         double last_time = -std::numeric_limits<double>::infinity();
         for (const auto &particle : pending_) {
@@ -58,16 +58,18 @@ class InMemoryList : public smash::ListModus {
         return first_time;
     }
 
- private:
+  private:
     smash::ParticleList pending_;
 };
 
 void initialize_smash() {
     smash::set_default_loglevel(einhard::INFO);
     smash::create_all_loggers(
-        smash::Configuration("{}", smash::Configuration::InitializeFromYAMLString));
+        smash::Configuration(
+            "{}", smash::Configuration::InitializeFromYAMLString));
     auto [particles, decays] = smash::load_particles_and_decaymodes({}, {});
-    smash::Configuration config("{}", smash::Configuration::InitializeFromYAMLString);
+    smash::Configuration config(
+        "{}", smash::Configuration::InitializeFromYAMLString);
     config.set_value(smash::InputKeys::particles, particles);
     config.set_value(smash::InputKeys::decaymodes, decays);
     const char *tabulations = std::getenv("ISS_SMASH_TABULATIONS");
@@ -87,8 +89,10 @@ struct SmashTransport::State {
             "Modi: {List: {Optional_Quantities: []}}",
             smash::Configuration::InitializeFromYAMLString);
         config.set_value(smash::InputKeys::gen_endTime, end_time);
-        config.set_value(smash::InputKeys::gen_randomseed, static_cast<int64_t>(seed));
-        experiment = std::make_unique<smash::Experiment<InMemoryList>>(config, ".");
+        config.set_value(
+            smash::InputKeys::gen_randomseed, static_cast<int64_t>(seed));
+        experiment =
+            std::make_unique<smash::Experiment<InMemoryList>>(config, ".");
     }
 
     const double end_time;
@@ -111,14 +115,16 @@ bool SmashTransport::available() noexcept {
 SmashTransport::SmashTransport(double end_time, int seed) {
 #ifdef ISS_WITH_SMASH
     if (!std::isfinite(end_time) || end_time <= 0. || seed <= 0) {
-        throw std::invalid_argument("SMASH requires a finite positive end time and a positive seed");
+        throw std::invalid_argument(
+            "SMASH requires a finite positive end time and a positive seed");
     }
     const std::lock_guard<std::mutex> lock(smash_mutex);
     state_ = std::make_unique<State>(end_time, seed);
 #else
     (void)end_time;
     (void)seed;
-    throw std::runtime_error("In-memory SMASH requires a build with ISS_ENABLE_SMASH=ON");
+    throw std::runtime_error(
+        "In-memory SMASH requires a build with ISS_ENABLE_SMASH=ON");
 #endif
 }
 
@@ -129,7 +135,8 @@ SmashTransport::~SmashTransport() {
 #endif
 }
 
-std::vector<iSS_Hadron> SmashTransport::evolve(const std::vector<iSS_Hadron> &event) {
+std::vector<iSS_Hadron> SmashTransport::evolve(
+    const std::vector<iSS_Hadron> &event) {
 #ifdef ISS_WITH_SMASH
     if (event.empty()) return {};
 
@@ -137,29 +144,35 @@ std::vector<iSS_Hadron> SmashTransport::evolve(const std::vector<iSS_Hadron> &ev
     smash::ParticleList particles;
     particles.reserve(event.size());
     for (const auto &particle : event) {
-        const double values[] = {particle.t, particle.x, particle.y, particle.z,
-                                 particle.E, particle.px, particle.py, particle.pz,
-                                 particle.mass};
+        const double values[] = {particle.t,  particle.x,  particle.y,
+                                 particle.z,  particle.E,  particle.px,
+                                 particle.py, particle.pz, particle.mass};
         for (double value : values) {
             if (!std::isfinite(value)) {
-                throw std::invalid_argument("SMASH input contains non-finite particle data");
+                throw std::invalid_argument(
+                    "SMASH input contains non-finite particle data");
             }
         }
         if (particle.t >= state_->end_time) {
-            throw std::invalid_argument("smash_end_time must be later than every emission time");
+            throw std::invalid_argument(
+                "smash_end_time must be later than every emission time");
         }
         if (particle.E <= 0. || particle.mass < 0.) {
-            throw std::invalid_argument("SMASH input requires positive energy and nonnegative mass");
+            throw std::invalid_argument(
+                "SMASH input requires positive energy and nonnegative mass");
         }
         try {
-            particles.push_back(smash::create_valid_smash_particle_matching_provided_quantities(
-                smash::PdgCode::from_decimal(particle.pid), particle.mass,
-                {particle.t, particle.x, particle.y, particle.z},
-                {particle.E, particle.px, particle.py, particle.pz},
-                smash::LogArea::List::id, state_->warn_about_mass, state_->warn_about_shell));
+            particles.push_back(
+                smash::create_valid_smash_particle_matching_provided_quantities(
+                    smash::PdgCode::from_decimal(particle.pid), particle.mass,
+                    {particle.t, particle.x, particle.y, particle.z},
+                    {particle.E, particle.px, particle.py, particle.pz},
+                    smash::LogArea::List::id, state_->warn_about_mass,
+                    state_->warn_about_shell));
         } catch (const smash::ParticleType::PdgNotFoundFailure &) {
-            throw std::invalid_argument("SMASH does not recognize PDG code "
-                                        + std::to_string(particle.pid));
+            throw std::invalid_argument(
+                "SMASH does not recognize PDG code "
+                + std::to_string(particle.pid));
         }
     }
 
@@ -176,16 +189,18 @@ std::vector<iSS_Hadron> SmashTransport::evolve(const std::vector<iSS_Hadron> &ev
     for (const auto &particle : *experiment.first_ensemble()) {
         const auto &p = particle.momentum();
         const auto &r = particle.position();
-        result.push_back({particle.pdgcode().get_decimal(),
-                          static_cast<float>(particle.effective_mass()),
-                          static_cast<float>(p.x0()), static_cast<float>(p.x1()),
-                          static_cast<float>(p.x2()), static_cast<float>(p.x3()),
-                          static_cast<float>(r.x0()), static_cast<float>(r.x1()),
-                          static_cast<float>(r.x2()), static_cast<float>(r.x3())});
+        result.push_back(
+            {particle.pdgcode().get_decimal(),
+             static_cast<float>(particle.effective_mass()),
+             static_cast<float>(p.x0()), static_cast<float>(p.x1()),
+             static_cast<float>(p.x2()), static_cast<float>(p.x3()),
+             static_cast<float>(r.x0()), static_cast<float>(r.x1()),
+             static_cast<float>(r.x2()), static_cast<float>(r.x3())});
     }
     return result;
 #else
     (void)event;
-    throw std::runtime_error("In-memory SMASH requires a build with ISS_ENABLE_SMASH=ON");
+    throw std::runtime_error(
+        "In-memory SMASH requires a build with ISS_ENABLE_SMASH=ON");
 #endif
 }
