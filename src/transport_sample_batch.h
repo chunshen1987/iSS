@@ -37,7 +37,8 @@ void sample_transport_batches(
     int count, std::vector<std::vector<iSS_Hadron>*>& scratch,
     RandomUtil::Random& source, const gsl_rng_type* rng_type,
     const SampleEventSink& consume, pretty_ostream& log, const Sample& sample) {
-    constexpr std::size_t target_particles = 10000;
+    constexpr std::size_t target_particles = 50000;
+    constexpr std::size_t max_pending_events = 10000;
     constexpr int max_sampling_events = 256;
     const auto clear_scratch = [&] {
         for (auto* event : scratch) delete event;
@@ -90,7 +91,7 @@ void sample_transport_batches(
             pending.push_back(std::move(*event));
             // With an empty surface there may never be a particle to count.
             if (pending_particles >= target_particles
-                || pending.size() >= target_particles)
+                || pending.size() >= max_pending_events)
                 drain();
         }
         const double mean =

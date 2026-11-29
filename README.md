@@ -61,7 +61,7 @@ ctest --test-dir build --output-on-failure
 Set `run_urqmd_in_memory = 1` and `afterburner_type = 1` in
 `iSS_parameters.dat`. This works with `MC_sampling = 1` through `4`.
 iSS samples events in groups to reuse per-species calculations. It buffers
-whole events until they contain at least 10,000 particles, then runs UrQMD
+whole events until they contain at least 50,000 particles, then runs UrQMD
 on each event in order and writes its final particles. The last batch can
 be smaller. The run uses `number_of_repeated_sampling`
 or the existing adaptive event count in sampling modes 2 and 4. Enabled

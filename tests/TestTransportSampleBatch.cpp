@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <iostream>
 #include <stdexcept>
 #include <vector>
@@ -75,9 +76,13 @@ void check_batches(
 int main() {
     try {
         check_batches(
-            {2600, 2500, 2400, 2500, 12000, 0, 25}, {4, 4, 4, 4, 7, 7, 7});
-        check_batches({10000, 12000}, {1, 2});
+            {13000, 12500, 12000, 12500, 60000, 0, 25}, {4, 4, 4, 4, 7, 7, 7});
+        check_batches({50000, 60000}, {1, 2});
+        check_batches({49999, 2, 1}, {2, 2, 3});
         check_batches({0, 0, 0}, {3, 3, 3});
+        std::vector<int> empty_event_batches(10242, 10242);
+        std::fill_n(empty_event_batches.begin(), 10000, 10241);
+        check_batches(std::vector<std::size_t>(10242, 0), empty_event_batches);
         check_batches({}, {});
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

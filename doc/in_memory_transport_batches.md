@@ -6,11 +6,15 @@ sampling modes. The samplers draw one event to estimate multiplicity and
 use the observed mean of each sampling group to size the next group.
 Each group contains at most 256 events.
 
-The transport buffer drains at 10,000 sampled hadrons, after the complete
+The transport buffer drains at 50,000 sampled hadrons, after the complete
 event that crosses the threshold, or at the end of the run. It also
 drains after buffering 10,000 events so that a surface with no yield
-cannot accumulate empty records indefinitely. The particle count is
-measured after any iSS feed-down and spectator addition. The threshold
+cannot accumulate empty records indefinitely. The higher particle target
+can let more events share sampling work in low-multiplicity runs. At
+50,000 particles, the `iSS_Hadron` records alone occupy about 2.8 MB on the
+tested Linux build. Vector capacity, sampler scratch data, and transport
+state add to this. The particle count is measured after any iSS feed-down
+and spectator addition. The threshold
 is a target for buffering whole events. Sampling groups can exceed it
 when multiplicity fluctuates. The cascade still evolves events
 individually in sampling order, and binary and gzip output still flush
@@ -29,6 +33,9 @@ models. Mode 4 can sample events in a group using OpenMP.
 
 ## Verification
 
+The 50,000-particle change passed all four CTest tests in the combined SMASH
+and UrQMD build using the first two commands below.
+
 ```sh
 cmake --build /tmp/iss-smash-coupled --parallel 3
 ctest --test-dir /tmp/iss-smash-coupled --output-on-failure
@@ -38,8 +45,9 @@ OMP_NUM_THREADS=2 python3 tests/TestMusicTextSurface.py /tmp/iss-format-default/
 ```
 
 The batch test uses synthetic multiplicities to check when transport
-starts around the 10,000-particle threshold, transport order, empty
-events, the final partial batch, and the final-event getter behavior.
+starts at and just above the 50,000-particle threshold. It also checks the
+10,000-event cap for empty samples, transport order, the final partial
+batch, and the final-event getter behavior.
 The transport CLI tests exercise all four samplers with seed 1, binary
 and gzip output, and empty records. The SMASH test compares the first
 two output records between runs with two and three requested events and
@@ -47,7 +55,7 @@ one and two OpenMP threads. The UrQMD test covers sampler-side decays in
 the conventional and fast samplers as well as the existing adaptive
 event count checks.
 
-## Small-event timing
+## Timing of the original batching change
 
 I compared the wall-clock time of the previous sampler at `116ef55` and
 the batched sampler using UrQMD, seed 1, and two OpenMP threads. I warmed
@@ -70,4 +78,6 @@ and sampler-side decays were disabled. Each batched run buffered
 | Mode 2 | 3.778 s | 1.375 s |
 | Mode 4 | 0.806 s | 0.765 s |
 
-These timings include initialization, the cascade, and output.
+These timings include initialization, the cascade, and output. The timed
+workload was below both particle targets, so it does not measure the effect
+of raising the target to 50,000.
