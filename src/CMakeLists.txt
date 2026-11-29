@@ -67,6 +67,15 @@ if (ISS_ENABLE_SMASH AND NOT link_with_lib)
     enable_smash(${exe_name})
 endif ()
 
+if (ISS_ENABLE_MICROCANONICAL)
+    target_compile_definitions(${lib_name} PRIVATE ISS_WITH_MICROCANONICAL)
+    target_link_libraries(${lib_name} iss_microcanonical)
+    if (NOT link_with_lib)
+        target_compile_definitions(${exe_name} PRIVATE ISS_WITH_MICROCANONICAL)
+        target_link_libraries(${exe_name} iss_microcanonical)
+    endif ()
+endif ()
+
 if (APPLE)
     set_target_properties (${exe_name} PROPERTIES COMPILE_FLAGS "-DAPPLE")
 endif (APPLE)
@@ -84,8 +93,18 @@ if (unittest)
             ARCHIVE DESTINATION lib/static)
 endif (unittest)
 
-if (ISS_ENABLE_SMASH OR ISS_ENABLE_URQMD)
+if (ISS_ENABLE_SMASH OR ISS_ENABLE_URQMD OR ISS_ENABLE_MICROCANONICAL)
     find_program(ISS_PYTHON_EXECUTABLE python3)
+endif ()
+
+if (ISS_ENABLE_MICROCANONICAL AND ISS_PYTHON_EXECUTABLE)
+    add_test(NAME microcanonical_sampling
+             COMMAND "${ISS_PYTHON_EXECUTABLE}"
+                     "${PROJECT_SOURCE_DIR}/tests/TestMicrocanonicalSampling.py"
+                     $<TARGET_FILE:${exe_name}> "${ISS_ENABLE_URQMD}" "${ISS_ENABLE_SMASH}")
+endif ()
+
+if (ISS_ENABLE_SMASH OR ISS_ENABLE_URQMD)
     add_executable(test_transport_sample_batch ../tests/TestTransportSampleBatch.cpp)
     target_include_directories(test_transport_sample_batch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(test_transport_sample_batch ${lib_name})

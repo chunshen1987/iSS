@@ -60,6 +60,7 @@ ctest --test-dir build --output-on-failure
 
 Set `run_urqmd_in_memory = 1` and `afterburner_type = 1` in
 `iSS_parameters.dat`. This works with `MC_sampling = 1` through `4`.
+The optional microcanonical mode also supports UrQMD in memory.
 iSS samples events in groups to reuse per-species calculations. It buffers
 whole events until they contain at least 50,000 particles, then runs UrQMD
 on each event in order and writes its final particles. The last batch can
@@ -123,8 +124,8 @@ XML data and the dependency build logs.
 
 Set `afterburner_type = 2` and `run_smash_in_memory = 1`. Keep
 `run_urqmd_in_memory = 0`. Both backends can be compiled into the same iSS
-build. SMASH supports `MC_sampling = 1` through `4` and uses the same
-event streaming, binary and gzip output, and in-memory getters described
+build. SMASH supports sampling modes 1 through 4 and the optional mode 5.
+It uses the same event streaming, binary and gzip output, and in-memory getters described
 above. iSS hands sampled resonances to SMASH for decay.
 
 `smash_end_time` is the absolute end time in the sampling frame in fm/c
@@ -147,3 +148,36 @@ when using the automatically built SMASH.
 C++ callers can link the enabled `libiSS` and include `smash_transport.h`
 from `src`. `SmashTransport(end_time, seed).evolve(sample)` returns the
 final event as a `std::vector<iSS_Hadron>`.
+
+## Microcanonical Cooper–Frye sampling
+
+Build the optional interface and run iSS with `MC_sampling=5`.
+
+```sh
+cmake -S . -B build-microcanonical -DISS_ENABLE_MICROCANONICAL=ON
+cmake --build build-microcanonical --parallel 2
+./build-microcanonical/src/iSS.e iSS_parameters.dat results surface.dat MC_sampling=5
+```
+
+CMake downloads the pinned sampler, which bundles its vector, particle-ID,
+and RNG utilities. For a local build, set `ISS_MICROCANONICAL_SOURCE_DIR`
+to an updated sampler checkout with the bundled utilities. The SMASH
+cascade and PYTHIA are required only when `ISS_ENABLE_SMASH` is enabled.
+Enable `ISS_ENABLE_URQMD` or `ISS_ENABLE_SMASH` alongside mode 5 to use the
+respective in-memory transport settings above.
+
+Mode 5 uses iSS's loaded freeze-out surface and the chosen species for
+`afterburner_type`. For boost-invariant input, it integrates over
+`eta_s_LB` to `eta_s_RB` using bins no wider than `microcanonical_delta_eta`.
+For 3+1D surfaces, it uses the cells' spacetime rapidities directly. The
+sampled four-momenta cover the full momentum space. The sampler generates
+`number_of_repeated_sampling` events from one Markov chain initialized with
+`randomSeed`. `microcanonical_patch_energy` controls the target energy per
+patch in GeV. The warmup, interval, and mass cutoff are configurable in
+`iSS_parameters.dat`.
+
+Mode 5 uses chemical-equilibrium Boltzmann sampling. It supports the existing
+binary and gzip formats, standalone `fort.14` output, and the C++ event
+getters. Resonance decays can be handled by the selected afterburner. See
+[the integration report](doc/microcanonical_sampling.md) for assumptions,
+supported settings, and conservation checks.

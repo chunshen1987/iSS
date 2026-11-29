@@ -62,7 +62,7 @@ calculate_vn = 0         # 1/0: whether to calculate the
                          # Requires MC_sampling = 0, 1, 2, or 3.
                          # With bulk corrections enabled, use bulk_deltaf_kind = 0 through 4.
 
-MC_sampling = 4          # 0/1/2/3: whether to perform Monte-Carlo sampling
+MC_sampling = 4          # Select the Monte-Carlo sampler
                          # (not required for spectra calculation). 
                          # 0: No sampling.
                          # 1: use dN_dxtdetady to sample.
@@ -70,9 +70,17 @@ MC_sampling = 4          # 0/1/2/3: whether to perform Monte-Carlo sampling
                          # 3: sample from dN_pTdpTdphidy on boost-invariant surfaces
                          #    (overwrites calculate_vn to be 1).
                          # 4: use FSSW (fast)
+                         # 5: external microcanonical Cooper-Frye sampler
                          # Since this parameter controls whether to 
                          # calculate certain arrays, it controls whether to 
                          # perform other related calculations (see below).
+
+microcanonical_patch_energy = 10             # Target rest-frame energy per patch [GeV].
+microcanonical_max_mass = 2.5                # Upper pole mass limit [GeV].
+microcanonical_warmup_steps = 1000000         # Minimum Markov steps per patch before sampling.
+microcanonical_steps_between_events = 500    # Minimum Markov steps per patch between events.
+microcanonical_delta_eta = 0.4               # Maximum spacetime rapidity bin width for 2+1D hydro.
+                                             # Uses the range eta_s_LB to eta_s_RB.
 
 dN_dy_sampling_model = 30    # Controls how an non-integer dN_dy is sampled to
                              # produce an integer that can be used in actual

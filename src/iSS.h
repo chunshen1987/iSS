@@ -13,6 +13,7 @@
 #include "emissionfunction.h"
 #include "pretty_ostream.h"
 #include "readindata.h"
+#include "sample_event_sink.h"
 #include "spin_polarization.h"
 
 class iSS {
@@ -39,12 +40,15 @@ class iSS {
     std::unique_ptr<EmissionFunctionArray> efa_;
     std::unique_ptr<FSSW> spectra_sampler_;
     std::vector<std::vector<iSS_Hadron>> transported_events_;
+    std::vector<std::vector<iSS_Hadron>> microcanonical_events_;
 
     std::unique_ptr<SpinPolarization> polarizor;
 
     pretty_ostream messager;
 
     bool has_samples_for_checks();
+    void sample_microcanonical(const SampleEventSink &consume);
+    std::string chosen_particle_table() const;
     void stream_transport_events(
         const char *name,
         const std::function<
@@ -75,6 +79,9 @@ class iSS {
 
     int get_number_of_sampled_events() {
         if (!transported_events_.empty()) return transported_events_.size();
+        if (paraRdr_ptr->getVal("MC_sampling") == 5) {
+            return microcanonical_events_.size();
+        }
         if (paraRdr_ptr->getVal("MC_sampling") == 4) {
             return spectra_sampler_->get_number_of_sampled_events();
         }
@@ -91,6 +98,9 @@ class iSS {
 
     std::vector<iSS_Hadron> *get_hadron_list_iev(int iev) {
         if (!transported_events_.empty()) return &transported_events_.at(iev);
+        if (paraRdr_ptr->getVal("MC_sampling") == 5) {
+            return &microcanonical_events_.at(iev);
+        }
         if (paraRdr_ptr->getVal("MC_sampling") == 4) {
             return spectra_sampler_->get_hadron_list_iev(iev);
         }

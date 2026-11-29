@@ -12,8 +12,10 @@
 #include "Table.h"
 #include "arsenal.h"
 #include "data_struct.h"
+#include "microcanonical_sampler.h"
 #include "sample_output.h"
 #include "smash_transport.h"
+#include "urqmd_output.h"
 #include "urqmd_transport.h"
 
 using iSS_data::Vec4;
@@ -89,6 +91,7 @@ void iSS::clear() {
     efa_.reset();
     spectra_sampler_.reset();
     transported_events_.clear();
+    microcanonical_events_.clear();
     FOsurf_array_.clear();
     FOsurf_LRF_array_.clear();
     FOsurf_Tmunu_.clear();
@@ -102,6 +105,12 @@ void iSS::clear() {
 
 int iSS::shell() {
     const double sampling_mode = paraRdr_ptr->getVal("MC_sampling");
+#ifndef ISS_WITH_MICROCANONICAL
+    if (sampling_mode == 5) {
+        messager.error("MC_sampling = 5 requires ISS_ENABLE_MICROCANONICAL=ON");
+        return 1;
+    }
+#endif
     const bool run_urqmd = paraRdr_ptr->getVal("run_urqmd_in_memory", 0) != 0;
     const bool run_smash = paraRdr_ptr->getVal("run_smash_in_memory", 0) != 0;
     if (run_urqmd && run_smash) {
@@ -120,7 +129,7 @@ int iSS::shell() {
     }
     if ((run_urqmd || run_smash) && sampling_mode == 0) {
         messager.error(
-            "In-memory transport requires MC_sampling = 1 through 4");
+            "In-memory transport requires MC_sampling = 1 through 5");
         return 1;
     }
     if (sampling_mode != 4 && paraRdr_ptr->exist("perform_checks")
@@ -239,8 +248,51 @@ void iSS::set_random_seed(int randomSeed_in) {
         new RandomUtil::Random(randomSeed_));
 }
 
+std::string iSS::chosen_particle_table() const {
+    if (afterburner_type_ == AfterburnerType::SMASH)
+        return particle_table_path_ + "/chosen_particles_SMASH.dat";
+    if (afterburner_type_ == AfterburnerType::UrQMD)
+        return particle_table_path_ + "/chosen_particles_urqmd_v3.3+.dat";
+    return particle_table_path_ + "/chosen_particles_s95p-v1.dat";
+}
+
+void iSS::sample_microcanonical(const SampleEventSink &consume) {
+#ifdef ISS_WITH_MICROCANONICAL
+    if (flag_PCE_) {
+        throw std::invalid_argument(
+            "MC_sampling = 5 requires chemical equilibrium (no "
+            "species-dependent PCE potentials)");
+    }
+    for (const char *flag :
+         {"sample_upto_desired_particle_number", "perform_decays",
+          "include_spectators", "local_charge_conservation"}) {
+        if (paraRdr_ptr->getVal(flag, 0) != 0) {
+            throw std::invalid_argument(
+                std::string("MC_sampling = 5 does not support ") + flag);
+        }
+    }
+    if (paraRdr_ptr->getVal("include_deltaf_shear", 0) != 0
+        || paraRdr_ptr->getVal("include_deltaf_bulk", 0) != 0
+        || paraRdr_ptr->getVal("include_deltaf_diffusion", 0) != 0) {
+        messager.warning(
+            "MC_sampling = 5 uses equilibrium Boltzmann sampling without "
+            "viscous corrections");
+    }
+    Table chosen(chosen_particle_table());
+    sample_microcanonical_events(
+        FOsurf_array_, particle_, chosen, *paraRdr_ptr,
+        ran_gen_ptr_->get_seed(), consume);
+#else
+    (void)consume;
+    throw std::invalid_argument(
+        "MC_sampling = 5 requires ISS_ENABLE_MICROCANONICAL=ON");
+#endif
+}
+
 int iSS::generate_samples() {
     transported_events_.clear();
+    microcanonical_events_.clear();
+    const double sampling_mode = paraRdr_ptr->getVal("MC_sampling");
     const bool run_urqmd = paraRdr_ptr->getVal("run_urqmd_in_memory", 0) != 0;
     const bool run_smash = paraRdr_ptr->getVal("run_smash_in_memory", 0) != 0;
     if (run_urqmd && run_smash) {
@@ -251,16 +303,15 @@ int iSS::generate_samples() {
     std::unique_ptr<UrqmdTransport> urqmd;
     std::unique_ptr<SmashTransport> smash;
     if (run_urqmd || run_smash) {
-        const double sampling_mode = paraRdr_ptr->getVal("MC_sampling");
         const char *seed_key = run_smash ? "smash_seed" : "urqmd_seed";
         const double seed_override = paraRdr_ptr->getVal(seed_key, -1);
         const double seed =
             seed_override == -1 ? ran_gen_ptr_->get_seed() : seed_override;
         try {
-            if (!(sampling_mode >= 1 && sampling_mode <= 4)
+            if (!(sampling_mode >= 1 && sampling_mode <= 5)
                 || sampling_mode != std::floor(sampling_mode)) {
                 throw std::invalid_argument(
-                    "In-memory transport requires MC_sampling = 1 through 4");
+                    "In-memory transport requires MC_sampling = 1 through 5");
             }
             const auto required_type =
                 run_smash ? AfterburnerType::SMASH : AfterburnerType::UrQMD;
@@ -298,27 +349,18 @@ int iSS::generate_samples() {
         }
     }
 
-    // skip others except for these particle
     Table chosen_particles;
-    if (afterburner_type_ == AfterburnerType::SMASH) {
-        chosen_particles.loadTableFromFile(
-            particle_table_path_ + "/chosen_particles_SMASH.dat");
-    } else if (afterburner_type_ == AfterburnerType::UrQMD) {
-        chosen_particles.loadTableFromFile(
-            particle_table_path_ + "/chosen_particles_urqmd_v3.3+.dat");
-    } else {
-        chosen_particles.loadTableFromFile(
-            particle_table_path_ + "/chosen_particles_s95p-v1.dat");
-    }
-
     messager.info("Start computation and generating samples ...");
-    const bool fast_sampler = paraRdr_ptr->getVal("MC_sampling") == 4;
+    const bool fast_sampler = sampling_mode == 4;
+    const bool microcanonical = sampling_mode == 5;
+    if (!microcanonical)
+        chosen_particles.loadTableFromFile(chosen_particle_table());
     Table pT_tab, phi_tab, eta_tab;
     if (fast_sampler) {
         spectra_sampler_.reset(new FSSW(
             ran_gen_ptr_, &chosen_particles, particle_, FOsurf_LRF_array_,
             flag_PCE_, paraRdr_ptr, path_, table_path_, afterburner_type_));
-    } else {
+    } else if (!microcanonical) {
         pT_tab.loadTableFromFile(
             table_path_ + "/bin_tables/pT_gauss_table.dat");
         phi_tab.loadTableFromFile(
@@ -348,6 +390,35 @@ int iSS::generate_samples() {
         }
     } else if (fast_sampler) {
         spectra_sampler_->shell();
+    } else if (microcanonical) {
+        try {
+            const bool urqmd_output =
+                paraRdr_ptr->getVal("use_UrQMD_format", 0) != 0;
+            if (!urqmd_output
+                && paraRdr_ptr->getVal("use_OSCAR_format", 0) != 0) {
+                throw std::invalid_argument(
+                    "Standalone MC_sampling = 5 supports binary, gzip, or "
+                    "UrQMD file output");
+            }
+            sample_microcanonical(
+                [&](std::vector<iSS_Hadron> &event, int, int) {
+                    microcanonical_events_.push_back(std::move(event));
+                });
+            std::vector<std::vector<iSS_Hadron> *> events;
+            events.reserve(microcanonical_events_.size());
+            for (auto &event : microcanonical_events_) events.push_back(&event);
+            if (urqmd_output) {
+                iSS_data::write_urqmd_samples(
+                    "fort.14", table_path_ + "/OSCAR_header.txt", events);
+            } else if (paraRdr_ptr->getVal("use_gzip_format", 0) != 0) {
+                iSS_data::write_gzip_samples("particle_samples.gz", events);
+            } else if (paraRdr_ptr->getVal("use_binary_format", 0) != 0) {
+                iSS_data::write_binary_samples("particle_samples.bin", events);
+            }
+        } catch (const std::exception &error) {
+            messager.error(error.what());
+            return 1;
+        }
     } else {
         efa_->shell();
     }
@@ -393,7 +464,15 @@ void iSS::stream_transport_events(
         }
         ++processed;
     };
-    if (paraRdr_ptr->getVal("MC_sampling") == 4) {
+    const double sampling_mode = paraRdr_ptr->getVal("MC_sampling");
+    if (sampling_mode == 5) {
+        sample_microcanonical(
+            [&](std::vector<iSS_Hadron> &event, int iev, int count) {
+                consume(event, iev, count);
+                if ((gzip || binary) && iev == count - 1)
+                    microcanonical_events_.push_back(std::move(event));
+            });
+    } else if (sampling_mode == 4) {
         spectra_sampler_->shell(consume);
     } else {
         efa_->shell(consume);

@@ -769,6 +769,7 @@ void read_FOdata::read_FOsurfdat_hydro_analysis_boost_invariant(
         surf_elem.muB = 0.0;
         surf_elem.Pdec = 0.0;
         surf_elem.muS = 0.0;
+        surf_elem.muQ = 0.0;
 
         // dissipative quantities at freeze out
         surf_elem.pi00 = 0.0;  // GeV/fm^3
