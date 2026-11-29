@@ -47,6 +47,7 @@ def run(work, *settings, count=3, seed=1, threads=2):
 
 def check_binary(data, events):
     offset = 0
+    saw_before_end = False
     for _ in range(events):
         count, = COUNT.unpack_from(data, offset)
         offset += COUNT.size
@@ -56,12 +57,15 @@ def check_binary(data, events):
             offset += PARTICLE.size
             assert pid != 0
             assert all(map(math.isfinite, (mass, time, *values)))
-            assert time >= END_TIME, time
+            assert 0. < time <= END_TIME, time
+            saw_before_end |= time < END_TIME
+    assert saw_before_end
     assert offset == len(data)
 
 
 def check_gzip(data, events):
     lines = iter(data.splitlines())
+    saw_before_end = False
     for _ in range(events):
         count = int(next(lines))
         assert count > 0
@@ -69,8 +73,11 @@ def check_gzip(data, events):
             pid, *values = next(lines).split()
             assert int(pid) != 0
             assert len(values) == 9 and all(map(math.isfinite, map(float, values)))
-            assert float(values[1]) >= END_TIME, values
+            time = float(values[1])
+            assert 0. < time <= END_TIME, values
+            saw_before_end |= time < END_TIME
     assert next(lines, None) is None
+    assert saw_before_end
 
 
 with TemporaryDirectory() as workdir:

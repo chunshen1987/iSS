@@ -32,6 +32,7 @@ def run(args, work, count=3):
 
 def check_binary_events(data, expected_events):
     offset = 0
+    saw_before_end = False
     for _ in range(expected_events):
         count, = struct.unpack_from("=i", data, offset)
         offset += 4
@@ -41,11 +42,15 @@ def check_binary_events(data, expected_events):
             offset += RECORD.size
             assert pid != 0
             assert all(map(math.isfinite, values))
-            assert values[1] == 20., values
+            # Unscattered hadrons can be emitted later than the cascade end.
+            assert values[1] > 0., values
+            saw_before_end |= values[1] < 20.
+    assert saw_before_end
     assert offset == len(data)
 
 
 def check_gzip_events(path, expected_events):
+    saw_before_end = False
     with gzip.open(path, "rt") as stream:
         for _ in range(expected_events):
             count = int(next(stream))
@@ -54,8 +59,11 @@ def check_gzip_events(path, expected_events):
                 pid, *values = next(stream).split()
                 assert int(pid) != 0 and len(values) == 9
                 assert all(math.isfinite(float(value)) for value in values)
-                assert float(values[1]) == 20.
+                time = float(values[1])
+                assert time > 0., values
+                saw_before_end |= time < 20.
         assert next(stream, None) is None
+    assert saw_before_end
 
 
 with TemporaryDirectory() as workdir:

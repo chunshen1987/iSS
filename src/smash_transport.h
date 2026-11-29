@@ -15,6 +15,10 @@ class SmashTransport {
     ~SmashTransport();
 
     std::vector<iSS_Hadron> evolve(const std::vector<iSS_Hadron> &event);
+    // Optionally collect the (t,x,y,z) last interaction points in result order.
+    std::vector<iSS_Hadron> evolve(
+        const std::vector<iSS_Hadron> &event,
+        std::vector<iSS_data::Vec4> *last_interaction_points);
 
   private:
     struct State;

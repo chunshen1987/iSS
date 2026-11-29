@@ -119,12 +119,14 @@ with TemporaryDirectory() as dirname:
         data, log = run(work, "afterburner_type=1", "run_urqmd_in_memory=1",
                         "urqmd_duration=20", "urqmd_max_step=5")
         assert "UrQMD processed 3 samples" in log
-        assert all(p[2] == 20. for event in events(data) for p in event)
+        times = [p[2] for event in events(data) for p in event]
+        assert all(0. < t <= 20. for t in times) and min(times) < 20.
     if SMASH:
         data, log = run(work, "run_smash_in_memory=1", "smash_end_time=20")
         assert "SMASH processed 3 samples" in log
         assert "Provided 4-momentum" not in log
-        assert all(p[2] >= 20. for event in events(data) for p in event)
+        times = [p[2] for event in events(data) for p in event]
+        assert all(0. < t <= 20. for t in times) and min(times) < 20.
 
     surface[4] = "0"
     (work / "surface.dat").write_text(" ".join(surface) + "\n")

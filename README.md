@@ -72,10 +72,12 @@ The in-memory mode skips OSCAR, file 14, and per-species sample files.
 Standalone `use_UrQMD_format = 1` writes extended unit 14 records with the
 original iSS production point. The selected in-memory
 `use_gzip_format` or `use_binary_format` output contains one record per event,
-including empty events. After a disk-output run, the iSS event getters expose
-only the last transported event at index 0. Set both format switches to
-`0` to retain all transported events in memory instead. UrQMD can still
-read or create its initialization table cache (`tables.dat`).
+including empty events. The disk record gives the last interaction point
+of each final hadron, or its original emission point if it never interacted.
+The iSS event getters return positions at the end of the cascade and expose
+only the last transported event at index 0 after a disk-output run. Set both
+format switches to `0` to retain all transported events in memory. UrQMD
+can still read or create its initialization table cache (`tables.dat`).
 
 `urqmd_duration` and `urqmd_max_step` are in fm/c and default to `8000`.
 `urqmd_seed = -1` (the default) uses iSS's resolved `randomSeed` for the

@@ -22,6 +22,9 @@ c     Initialize UrQMD once, with default options and no burner file.
       call uinit(1)
 c     Match the supplied uqmd.burner setting for total cross sections.
       CTParam(22)=1.d0
+c     Keep the outgoing production point in the freeze-out slots.
+c     The visualization option only affects this bookkeeping in memory.
+      CTOption(55)=1
 c     Collision and decay routines still call the UrQMD output entries.
       bf13=.true.
       bf14=.true.

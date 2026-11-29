@@ -376,12 +376,15 @@ int iSS::generate_samples() {
     if (urqmd || smash) {
         try {
             long long collisions = 0;
-            const auto evolve = [&](const std::vector<iSS_Hadron> &event) {
-                if (smash) return smash->evolve(event);
-                auto result = urqmd->evolve(event);
-                collisions += result.collision_attempts;
-                return std::move(result.particles);
-            };
+            const auto evolve =
+                [&](const std::vector<iSS_Hadron> &event,
+                    std::vector<Vec4> *last_interaction_points) {
+                    if (smash)
+                        return smash->evolve(event, last_interaction_points);
+                    auto result = urqmd->evolve(event, last_interaction_points);
+                    collisions += result.collision_attempts;
+                    return std::move(result.particles);
+                };
             stream_transport_events(
                 transport_name, evolve, urqmd ? &collisions : nullptr);
         } catch (const std::exception &error) {
@@ -427,8 +430,8 @@ int iSS::generate_samples() {
 
 void iSS::stream_transport_events(
     const char *name,
-    const std::function<
-        std::vector<iSS_Hadron>(const std::vector<iSS_Hadron> &)> &evolve,
+    const std::function<std::vector<iSS_Hadron>(
+        const std::vector<iSS_Hadron> &, std::vector<Vec4> *)> &evolve,
     const long long *collision_attempts) {
     messager << "Running " << name << " transport in memory ...";
     messager.flush("info");
@@ -444,17 +447,20 @@ void iSS::stream_transport_events(
                                && paraRdr_ptr->getVal("MC_sampling") == 4;
     SampleChecks checks;
     int processed = 0;
+    std::vector<Vec4> last_interaction_points;
+    auto *disk_positions =
+        (gzip || binary) ? &last_interaction_points : nullptr;
     const auto consume = [&](std::vector<iSS_Hadron> &event, int iev,
                              int count) {
         if (check_samples) checks.add(*this, event, true);
         messager << name << " processes event: " << iev << "/" << count;
         messager.flush("info");
-        auto final = evolve(event);
+        auto final = evolve(event, disk_positions);
         if (gzip) {
-            gzip->write(final);
+            gzip->write(final, disk_positions);
             gzip->flush();
         } else if (binary) {
-            binary->write(final);
+            binary->write(final, disk_positions);
             binary->flush();
         }
         if (gzip || binary) {

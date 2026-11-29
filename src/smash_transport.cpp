@@ -137,6 +137,13 @@ SmashTransport::~SmashTransport() {
 
 std::vector<iSS_Hadron> SmashTransport::evolve(
     const std::vector<iSS_Hadron> &event) {
+    return evolve(event, nullptr);
+}
+
+std::vector<iSS_Hadron> SmashTransport::evolve(
+    const std::vector<iSS_Hadron> &event,
+    std::vector<iSS_data::Vec4> *last_interaction_points) {
+    if (last_interaction_points) last_interaction_points->clear();
 #ifdef ISS_WITH_SMASH
     if (event.empty()) return {};
 
@@ -186,6 +193,8 @@ std::vector<iSS_Hadron> SmashTransport::evolve(
 
     std::vector<iSS_Hadron> result;
     result.reserve(experiment.first_ensemble()->size());
+    if (last_interaction_points)
+        last_interaction_points->reserve(experiment.first_ensemble()->size());
     for (const auto &particle : *experiment.first_ensemble()) {
         const auto &p = particle.momentum();
         const auto &r = particle.position();
@@ -195,6 +204,17 @@ std::vector<iSS_Hadron> SmashTransport::evolve(
              p.x2(), p.x3(), static_cast<float>(r.x0()),
              static_cast<float>(r.x1()), static_cast<float>(r.x2()),
              static_cast<float>(r.x3())});
+        if (last_interaction_points) {
+            // List mode propagates along straight lines between actions.
+            // SMASH initializes the history time to the emission time.
+            const double time = particle.get_history().time_last_collision;
+            const auto point =
+                r.threevec() - (r.x0() - time) * particle.velocity();
+            last_interaction_points->push_back(
+                {static_cast<float>(time), static_cast<float>(point.x1()),
+                 static_cast<float>(point.x2()),
+                 static_cast<float>(point.x3())});
+        }
     }
     return result;
 #else

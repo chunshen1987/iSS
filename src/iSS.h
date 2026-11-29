@@ -51,8 +51,9 @@ class iSS {
     std::string chosen_particle_table() const;
     void stream_transport_events(
         const char *name,
-        const std::function<
-            std::vector<iSS_Hadron>(const std::vector<iSS_Hadron> &)> &evolve,
+        const std::function<std::vector<iSS_Hadron>(
+            const std::vector<iSS_Hadron> &, std::vector<iSS_data::Vec4> *)>
+            &evolve,
         const long long *collision_attempts);
     struct SampleChecks;
     void write_sample_reconstruction(const SampleChecks &checks);

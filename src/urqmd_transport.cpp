@@ -69,6 +69,13 @@ UrqmdTransport::~UrqmdTransport() = default;
 
 UrqmdTransport::Result UrqmdTransport::evolve(
     const std::vector<iSS_Hadron> &event) {
+    return evolve(event, nullptr);
+}
+
+UrqmdTransport::Result UrqmdTransport::evolve(
+    const std::vector<iSS_Hadron> &event,
+    std::vector<iSS_data::Vec4> *last_interaction_points) {
+    if (last_interaction_points) last_interaction_points->clear();
     if (event.empty()) return {};
 #ifdef ISS_WITH_URQMD
     // UrQMD stores the event, tables, and RNG in process-wide COMMON blocks.
@@ -94,6 +101,7 @@ UrqmdTransport::Result UrqmdTransport::evolve(
     if (count != 0) iss_urqmd_particles(particles.data());
 
     result.particles.reserve(count);
+    if (last_interaction_points) last_interaction_points->reserve(count);
     for (const auto &p : particles) {
         const double values[] = {p.mass, p.energy, p.px, p.py, p.pz,
                                  p.t,    p.x,      p.y,  p.z};
@@ -116,6 +124,13 @@ UrqmdTransport::Result UrqmdTransport::evolve(
             static_cast<float>(p.y),
             static_cast<float>(p.z),
         });
+        if (last_interaction_points) {
+            last_interaction_points->push_back(
+                {static_cast<float>(p.production_t),
+                 static_cast<float>(p.production_x),
+                 static_cast<float>(p.production_y),
+                 static_cast<float>(p.production_z)});
+        }
     }
     return result;
 #else

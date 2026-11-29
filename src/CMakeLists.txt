@@ -118,6 +118,13 @@ if (ISS_ENABLE_SMASH AND ISS_PYTHON_EXECUTABLE)
                      $<TARGET_FILE:${exe_name}>)
 endif ()
 
+if (ISS_ENABLE_SMASH)
+    add_executable(test_smash_transport ../tests/TestSMASHTransport.cpp)
+    target_include_directories(test_smash_transport PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_smash_transport ${lib_name})
+    add_test(NAME smash_transport COMMAND test_smash_transport)
+endif ()
+
 if (ISS_ENABLE_URQMD)
     add_executable(test_urqmd_transport ../tests/TestUrQMDTransport.cpp)
     target_include_directories(test_urqmd_transport PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

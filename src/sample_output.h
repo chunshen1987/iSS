@@ -19,6 +19,13 @@ namespace iSS_data {
     std::exit(1);
 }
 
+inline Vec4 sample_position(
+    const iSS_Hadron &particle, const std::vector<Vec4> *positions,
+    std::size_t index) {
+    return positions ? positions->at(index)
+                     : Vec4 {particle.t, particle.x, particle.y, particle.z};
+}
+
 class BinarySampleWriter {
   public:
     explicit BinarySampleWriter(const std::string &filename)
@@ -28,17 +35,21 @@ class BinarySampleWriter {
         if (!output_) sample_output_error(filename_, "cannot open file");
     }
 
-    void write(const std::vector<iSS_Hadron> &event) {
+    void write(
+        const std::vector<iSS_Hadron> &event,
+        const std::vector<Vec4> *positions = nullptr) {
         const int count = event.size();
         output_.write(reinterpret_cast<const char *>(&count), sizeof(count));
         std::size_t buffered = 0;
-        for (const auto &particle : event) {
+        for (std::size_t i = 0; i < event.size(); ++i) {
+            const auto &particle = event[i];
+            const auto r = sample_position(particle, positions, i);
             const float values[] = {
                 particle.mass,
-                particle.t,
-                particle.x,
-                particle.y,
-                particle.z,
+                r[0],
+                r[1],
+                r[2],
+                r[3],
                 static_cast<float>(particle.E),
                 static_cast<float>(particle.px),
                 static_cast<float>(particle.py),
@@ -88,16 +99,19 @@ class GzipSampleWriter {
     GzipSampleWriter(const GzipSampleWriter &) = delete;
     GzipSampleWriter &operator=(const GzipSampleWriter &) = delete;
 
-    void write(const std::vector<iSS_Hadron> &event) {
+    void write(
+        const std::vector<iSS_Hadron> &event,
+        const std::vector<Vec4> *positions = nullptr) {
         if (gzprintf(output_, "%d \n", static_cast<int>(event.size())) <= 0)
             fail();
-        for (const auto &particle : event) {
+        for (std::size_t i = 0; i < event.size(); ++i) {
+            const auto &particle = event[i];
+            const auto r = sample_position(particle, positions, i);
             if (gzprintf(
                     output_,
                     "%d %.7e %.7e %.7e %.7e %.7e %.7e %.7e %.7e %.7e\n",
-                    particle.pid, particle.mass, particle.t, particle.x,
-                    particle.y, particle.z, particle.E, particle.px,
-                    particle.py, particle.pz)
+                    particle.pid, particle.mass, r[0], r[1], r[2], r[3],
+                    particle.E, particle.px, particle.py, particle.pz)
                 <= 0)
                 fail();
         }

@@ -13,6 +13,7 @@ namespace iSS_data {
 struct UrqmdParticle {
     double t, x, y, z, energy, px, py, pz, mass;
     double decay_time, formation_time, cross_section_factor;
+    // Initial production point on input, last interaction point on export.
     double production_t, production_x, production_y, production_z;
     int type, twice_isospin, charge;
 };

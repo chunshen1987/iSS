@@ -23,6 +23,10 @@ class UrqmdTransport {
     // An empty sample returns an empty result and leaves the RNG streams
     // intact.
     Result evolve(const std::vector<iSS_Hadron> &event);
+    // Optionally collect the (t,x,y,z) last interaction points in result order.
+    Result evolve(
+        const std::vector<iSS_Hadron> &event,
+        std::vector<iSS_data::Vec4> *last_interaction_points);
 
   private:
     struct State;
