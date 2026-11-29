@@ -17,11 +17,11 @@
 -      include 'boxinc.f'
 -c
 -      integer i,j,k,steps,ii,ocharge,ncharge, mc, mp, noc, it1,it2
--      real*8 sqrts,otime,xdummy,st
+-      real*8 sqrts,otime,xdummy,st,collision_sqrts
 +c
 +      integer i,j,k,steps,ii,ocharge,ncharge,it1,it2
 +      integer collisions
-+      real*8 sqrts,xdummy,st
++      real*8 sqrts,xdummy,st,collision_sqrts
        logical isstable
        integer stidx,CTOsave
        real*8 Ekinbar, Ekinmes, ESky2, ESky3, EYuk, ECb, EPau

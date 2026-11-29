@@ -528,24 +528,14 @@ UrqmdParticle convert_particle(const EventParticle &particle, gsl_rng *rng) {
     }
     decay_time += sample.t;
 
-    // vni_procev.f starts the cascade at t=0 and writes thad (the original
-    // freeze-out time) in the formation-time field.
-    double time = sample.t;
     const double energy = sample.E;
-    double x = sample.x;
-    double y = sample.y;
-    double z = sample.z;
-    if (time > 1e-5) {
-        x -= sample.px / energy * time;
-        y -= sample.py / energy * time;
-        z -= sample.pz / energy * time;
-        time = 0.;
-    }
+    // As in osc2u, back-propagate to the common start time t=0. iSS's
+    // production time also serves as the formation time.
     return {
-        time,
-        x,
-        y,
-        z,
+        0.,
+        sample.x - sample.px / energy * sample.t,
+        sample.y - sample.py / energy * sample.t,
+        sample.z - sample.pz / energy * sample.t,
         energy,
         sample.px,
         sample.py,
@@ -554,6 +544,10 @@ UrqmdParticle convert_particle(const EventParticle &particle, gsl_rng *rng) {
         decay_time,
         sample.t,
         0.,
+        sample.t,
+        sample.x,
+        sample.y,
+        sample.z,
         particle.type.type,
         particle.type.twice_isospin,
         electric_charge(particle.type)};
@@ -571,6 +565,12 @@ void write_particle(std::ostream &out, const UrqmdParticle &particle) {
     write_exponential(out, particle.decay_time, 16, 8);
     write_exponential(out, particle.formation_time, 16, 8);
     write_exponential(out, particle.cross_section_factor, 16, 8);
+    out << std::setw(8) << 0;  // Input UID, assigned by UrQMD on read.
+    for (double value :
+         {particle.production_t, particle.production_x, particle.production_y,
+          particle.production_z}) {
+        write_exponential(out, value, 16, 8);
+    }
     out << '\n';
 }
 

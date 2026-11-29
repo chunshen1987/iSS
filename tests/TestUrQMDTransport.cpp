@@ -61,6 +61,17 @@ int main() {
                 && pion.particles[0].t == 15.f && pion.particles[0].x == 3.f,
             "state from an earlier event leaked into the pion event");
 
+        // The cascade starts at zero even for a particle produced earlier.
+        const double pion_energy = std::hypot(.138f, .2);
+        const auto early = transport.evolve(
+            {{211, .138f, pion_energy, .2, 0, 0, -2, 3, 0, 0}});
+        require(
+            early.particles.size() == 1 && early.particles[0].t == 15.f
+                && std::abs(
+                       early.particles[0].x - (3. + 17. * .2 / pion_energy))
+                       < 1e-6,
+            "signed production time was not propagated from the common start");
+
         UrqmdTransport replay(15., 5., 4242);
         auto repeated = replay.evolve(rho).particles;
         std::sort(

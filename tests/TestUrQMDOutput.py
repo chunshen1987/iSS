@@ -54,23 +54,28 @@ def check_file14(path, oscar, mode):
         # The file-14 reader counts baryons at the front of the event.
         particles.sort(key=lambda particle: abs(SPECIES[particle[0]][0]) > 55)
         for pdg, coordinates in particles:
-            # Legacy samplers use doubles for OSCAR and iSS_Hadron floats
-            # for the in-memory UrQMD records.
+            # Modes 1 and 3 write OSCAR directly from the sampler's doubles.
+            # The converter receives their mass and position via iSS_Hadron.
             if mode in (1, 3):
-                coordinates = unpack("9f", pack("9f", *coordinates))
+                coordinates = coordinates[:4] + unpack("5f", pack("5f", *coordinates[4:]))
             px, py, pz, energy, mass, x, y, z, time = coordinates
             record = next(lines)
-            assert len(record) == 233
+            assert len(record) == 305
             assert tuple(map(int, record[144:185].split())) == (*SPECIES[pdg], 0, 0, 99)
             values = [float(record[i:i+16]) for i in range(0, 144, 16)]
             expected = [0., x-px/energy*time, y-py/energy*time, z-pz/energy*time,
                         energy, px, py, pz, mass]
             for value, target in zip(values, expected):
-                assert math.isclose(value, target, rel_tol=1e-7, abs_tol=1e-10)
+                assert math.isclose(value, target, rel_tol=1e-7, abs_tol=1e-10), (
+                    mode, pdg, value, target)
             decay, formation, cross_section_factor = (
                 float(record[i:i+16]) for i in (185, 201, 217))
             assert math.isclose(formation, time, rel_tol=1e-7)
             assert cross_section_factor == 0.
+            assert int(record[233:241]) == 0
+            for i, target in zip(range(241, 305, 16), (time, x, y, z)):
+                assert math.isclose(float(record[i:i+16]), target,
+                                    rel_tol=1e-7, abs_tol=1e-10)
             if pdg == 213:
                 assert formation < decay < 1e34
             else:

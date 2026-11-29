@@ -11,24 +11,36 @@ if(NOT ISS_PATCH_EXECUTABLE)
     message(FATAL_ERROR "The optional UrQMD build requires the patch command")
 endif()
 
+set(urqmd_revision 68bbc9fef0dd659d237728d38b72a23d0e9a4671)
 if(NOT EXISTS "${ISS_URQMD_SOURCE_DIR}/urqmd.f")
-    set(urqmd_checkout "${CMAKE_CURRENT_BINARY_DIR}/_deps/urqmd_afterburner")
+    string(SUBSTRING "${urqmd_revision}" 0 7 urqmd_revision_short)
+    set(urqmd_checkout "${CMAKE_CURRENT_BINARY_DIR}/_deps/urqmd_afterburner-${urqmd_revision_short}")
     set(urqmd_fetched_source_dir "${urqmd_checkout}/urqmd/src")
-    if(NOT EXISTS "${urqmd_fetched_source_dir}/urqmd.f"
-       AND NOT EXISTS "${urqmd_checkout}/.git")
+    if(NOT EXISTS "${urqmd_fetched_source_dir}/urqmd.f")
         find_package(Git REQUIRED)
-        file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/_deps")
-        message(STATUS "UrQMD sources not found in ${ISS_URQMD_SOURCE_DIR}. Cloning from Bitbucket.")
+        file(MAKE_DIRECTORY "${urqmd_checkout}")
+        message(STATUS "Fetching UrQMD ${urqmd_revision_short} from GitHub")
         execute_process(
-            COMMAND "${GIT_EXECUTABLE}" clone --depth 1
-                    "https://Chunshen1987@bitbucket.org/Chunshen1987/urqmd_afterburner.git"
-                    "${urqmd_checkout}"
-            RESULT_VARIABLE urqmd_clone_result
-            ERROR_VARIABLE urqmd_clone_error)
-        if(NOT urqmd_clone_result STREQUAL "0")
+            COMMAND "${GIT_EXECUTABLE}" init --quiet
+            WORKING_DIRECTORY "${urqmd_checkout}" RESULT_VARIABLE urqmd_init_result)
+        if(NOT urqmd_init_result STREQUAL "0")
+            message(FATAL_ERROR "Could not initialize the UrQMD checkout at ${urqmd_checkout}")
+        endif()
+        execute_process(
+            COMMAND "${GIT_EXECUTABLE}" fetch --depth 1 --no-tags
+                    https://github.com/chunshen1987/urqmd_afterburner.git "${urqmd_revision}"
+            WORKING_DIRECTORY "${urqmd_checkout}"
+            RESULT_VARIABLE urqmd_fetch_result ERROR_VARIABLE urqmd_fetch_error)
+        if(NOT urqmd_fetch_result STREQUAL "0")
             message(FATAL_ERROR
-                "Could not clone UrQMD into ${urqmd_checkout}\n${urqmd_clone_error}\n"
-                "Set ISS_URQMD_SOURCE_DIR to an existing UrQMD 3.4 source directory to build offline.")
+                "Could not fetch UrQMD ${urqmd_revision} into ${urqmd_checkout}\n${urqmd_fetch_error}\n"
+                "Set ISS_URQMD_SOURCE_DIR to the updated UrQMD checkout's urqmd/src directory to build offline.")
+        endif()
+        execute_process(
+            COMMAND "${GIT_EXECUTABLE}" checkout --quiet --detach "${urqmd_revision}"
+            WORKING_DIRECTORY "${urqmd_checkout}" RESULT_VARIABLE urqmd_checkout_result)
+        if(NOT urqmd_checkout_result STREQUAL "0")
+            message(FATAL_ERROR "Could not check out UrQMD ${urqmd_revision} in ${urqmd_checkout}")
         endif()
     endif()
     if(NOT EXISTS "${urqmd_fetched_source_dir}/urqmd.f")
@@ -52,7 +64,9 @@ execute_process(COMMAND "${ISS_PATCH_EXECUTABLE}" -f -N -l -p1 -i "${urqmd_patch
                 RESULT_VARIABLE urqmd_patch_result
                 OUTPUT_VARIABLE urqmd_patch_output ERROR_VARIABLE urqmd_patch_error)
 if(NOT urqmd_patch_result EQUAL 0)
-    message(FATAL_ERROR "Could not adapt the UrQMD 3.4 event loop:\n${urqmd_patch_output}${urqmd_patch_error}")
+    message(FATAL_ERROR
+        "Could not adapt the UrQMD event loop in ${ISS_URQMD_SOURCE_DIR}. "
+        "Use the GitHub source revision ${urqmd_revision}.\n${urqmd_patch_output}${urqmd_patch_error}")
 endif()
 
 # Source list from UrQMD's GNUmakefile. Files included by these units are

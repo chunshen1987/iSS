@@ -47,10 +47,10 @@ In-memory UrQMD transport
 
 Build the optional UrQMD 3.4 interface with GNU Fortran and `patch`.
 CMake looks for local sources in `urqmd_code/urqmd/src` by default.
-Set `ISS_URQMD_SOURCE_DIR` at configure time to use a different local copy.
-If the sources are missing, CMake uses Git to clone
-`Chunshen1987/urqmd_afterburner` from Bitbucket into
-`build/_deps/urqmd_afterburner` and reuses that checkout on later runs.
+Set `ISS_URQMD_SOURCE_DIR` to the updated checkout's `urqmd/src` directory
+to build from local sources. Otherwise CMake fetches the pinned GitHub
+revision into `build/_deps/urqmd_afterburner-68bbc9f` and reuses it on later
+runs. [UrQMD source revision](https://github.com/chunshen1987/urqmd_afterburner/commit/68bbc9fef0dd659d237728d38b72a23d0e9a4671)
 
 ```sh
 cmake -S . -B build -DISS_ENABLE_URQMD=ON -DCMAKE_BUILD_TYPE=Release
@@ -68,7 +68,9 @@ be smaller. The run uses `number_of_repeated_sampling`
 or the existing adaptive event count in sampling modes 2 and 4. Enabled
 sampler checks accumulate statistics from each sample before transport.
 
-The mode skips OSCAR, file 14, and per-species sample files. The selected
+The in-memory mode skips OSCAR, file 14, and per-species sample files.
+Standalone `use_UrQMD_format = 1` writes extended unit 14 records with the
+original iSS production point. The selected in-memory
 `use_gzip_format` or `use_binary_format` output contains one record per event,
 including empty events. After a disk-output run, the iSS event getters expose
 only the last transported event at index 0. Set both format switches to

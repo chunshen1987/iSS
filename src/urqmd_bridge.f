@@ -6,6 +6,8 @@ c     C-interoperable bridge to the UrQMD 3.4 COMMON blocks.
       type, bind(c) :: particle
         real(c_double) :: t,x,y,z,energy,px,py,pz,mass
         real(c_double) :: decay_time,formation_time,cross_section_factor
+        real(c_double) :: production_t,production_x,production_y,
+     &                    production_z
         integer(c_int) :: ityp,iso3,charge
       end type
 
@@ -38,6 +40,7 @@ c     Collision and decay routines still call the UrQMD output entries.
       include 'comres.f'
       include 'colltab.f'
       include 'newpart.f'
+      include 'freezeout.f'
       integer(c_int),value :: count,seed,steps,index
       real(c_double),value :: step_size
       type(particle),intent(in) :: initial(*)
@@ -68,6 +71,14 @@ c     Collision and decay routines still call the UrQMD output entries.
         px(i)=initial(i)%px
         py(i)=initial(i)%py
         pz(i)=initial(i)%pz
+        frr0(i)=initial(i)%production_t
+        frrx(i)=initial(i)%production_x
+        frry(i)=initial(i)%production_y
+        frrz(i)=initial(i)%production_z
+        frp0(i)=p0(i)
+        frpx(i)=px(i)
+        frpy(i)=py(i)
+        frpz(i)=pz(i)
         fmass(i)=initial(i)%mass
         dectime(i)=initial(i)%decay_time
         tform(i)=initial(i)%formation_time
@@ -89,6 +100,7 @@ c     Collision and decay routines still call the UrQMD output entries.
 
       subroutine iss_urqmd_particles(final) bind(c)
       include 'coms.f'
+      include 'freezeout.f'
       type(particle),intent(out) :: final(*)
       integer i
       do i=1,npart
@@ -97,6 +109,7 @@ c       fields of file 13 (including the Fermi momentum correction).
         final(i)=particle(r0(i),rx(i),ry(i),rz(i),p0(i),
      &      px(i)+ffermpx(i),py(i)+ffermpy(i),pz(i)+ffermpz(i),
      &      fmass(i),dectime(i),tform(i),xtotfac(i),
+     &      frr0(i),frrx(i),frry(i),frrz(i),
      &      ityp(i),iso3(i),charge(i))
       enddo
       end subroutine

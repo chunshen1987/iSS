@@ -50,7 +50,7 @@ cmake --install /tmp/iss-smash-upstream-build
 
 cmake -S . -B /tmp/iss-smash-coupled \
   -DISS_ENABLE_SMASH=ON -DISS_ENABLE_URQMD=ON \
-  -DISS_URQMD_SOURCE_DIR="$PWD/build/_deps/urqmd_afterburner/urqmd/src" \
+  -DISS_URQMD_SOURCE_DIR="$PWD/build/_deps/urqmd_afterburner-68bbc9f/urqmd/src" \
   -DPythia_LIBRARY=/tmp/pythia8316/lib/libpythia8.a \
   -DCMAKE_PREFIX_PATH='/tmp/iss-smash-install/smash-3.4.2;/tmp/iss-smash-eigen/usr'
 cmake --build /tmp/iss-smash-coupled --parallel 4
