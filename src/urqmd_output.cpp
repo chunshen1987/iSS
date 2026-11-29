@@ -501,10 +501,10 @@ bool is_baryon(const EventParticle &particle) {
 }
 
 void validate_sample(const iSS_Hadron &sample, const ParticleType &type) {
-    const float values[] = {sample.t,  sample.x,  sample.y,
-                            sample.z,  sample.E,  sample.px,
-                            sample.py, sample.pz, sample.mass};
-    for (float value : values) {
+    const double values[] = {sample.t,  sample.x,  sample.y,
+                             sample.z,  sample.E,  sample.px,
+                             sample.py, sample.pz, sample.mass};
+    for (double value : values) {
         if (!std::isfinite(value))
             throw std::invalid_argument("nonfinite particle record");
     }
@@ -523,8 +523,7 @@ UrqmdParticle convert_particle(const EventParticle &particle, gsl_rng *rng) {
         constexpr float scale = 1.f / 2147483563.f;
         const double uniform = std::min(
             scale * static_cast<float>(gsl_rng_get(rng)), 1.f - 1.2e-7f);
-        decay_time = -std::log(1. - uniform) / width
-                     * (static_cast<double>(sample.E) / sample.mass)
+        decay_time = -std::log(1. - uniform) / width * (sample.E / sample.mass)
                      * 0.197327f;
     }
     decay_time += sample.t;

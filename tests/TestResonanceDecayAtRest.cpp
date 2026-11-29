@@ -42,10 +42,7 @@ int main() {
     if (!saw_two_body || !saw_three_body) return 1;
     std::cout << "Two- and three-body decays at rest conserve four-momentum.\n";
 
-    // Fast mothers: iSS_Hadron stores E and p in float, so a mother with
-    // Lorentz factor gamma is off its mass shell by about gamma^2 times the
-    // float precision. The daughters must still add up to the mother's
-    // stored four-momentum, to float precision of the daughters.
+    // Test four-momentum conservation for fast mothers at double precision.
     for (const int pid : {113, 223, 2224, 313}) {
         const double mass = decayer.get_particle_mass(pid);
         for (const double gamma : {3., 30., 300.}) {
@@ -56,10 +53,10 @@ int main() {
                 iSS_Hadron mother {};
                 mother.pid = pid;
                 mother.mass = static_cast<float>(mass);
-                mother.px = static_cast<float>(p * sin_theta * std::cos(trial));
-                mother.py = static_cast<float>(p * sin_theta * std::sin(trial));
-                mother.pz = static_cast<float>(p * cos_theta);
-                mother.E = static_cast<float>(std::sqrt(mass * mass + p * p));
+                mother.px = p * sin_theta * std::cos(trial);
+                mother.py = p * sin_theta * std::sin(trial);
+                mother.pz = p * cos_theta;
+                mother.E = std::sqrt(mass * mass + p * p);
                 std::vector<iSS_Hadron> daughters;
                 decayer.perform_decays(&mother, &daughters);
                 std::array<double, 4> sum {};
@@ -73,7 +70,7 @@ int main() {
                     mother.E, mother.px, mother.py, mother.pz};
                 for (std::size_t i = 0; i < sum.size(); ++i) {
                     if (!std::isfinite(sum[i])
-                        || std::abs(sum[i] - expected[i]) > 1e-6 * mother.E) {
+                        || std::abs(sum[i] - expected[i]) > 1e-12 * mother.E) {
                         std::cerr
                             << "Decay of " << pid << " at gamma = " << gamma
                             << " does not conserve component " << i << ": "

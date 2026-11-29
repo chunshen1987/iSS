@@ -34,9 +34,15 @@ class BinarySampleWriter {
         std::size_t buffered = 0;
         for (const auto &particle : event) {
             const float values[] = {
-                particle.mass, particle.t,  particle.x,
-                particle.y,    particle.z,  particle.E,
-                particle.px,   particle.py, particle.pz,
+                particle.mass,
+                particle.t,
+                particle.x,
+                particle.y,
+                particle.z,
+                static_cast<float>(particle.E),
+                static_cast<float>(particle.px),
+                static_cast<float>(particle.py),
+                static_cast<float>(particle.pz),
             };
             char *record = buffer_.data() + buffered;
             std::memcpy(record, &particle.pid, sizeof(int));

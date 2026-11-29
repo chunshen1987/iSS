@@ -308,18 +308,13 @@ void boost(
 }
 
 //! The mass at which to decay the mother: that of its stored four-momentum.
-//! iSS_Hadron keeps E and p in float, so for a mother with Lorentz factor
-//! gamma, sqrt(E^2 - p^2) differs from its mass by about gamma^2 times the
-//! float precision (1e-3 at gamma = 100).  Daughters that share this mass
-//! in the rest frame add up to the mother's four-momentum.  Right at a
-//! threshold, where it may be below the daughters' masses, the mother's
-//! mass is kept.
+//! Daughters that share this mass in the rest frame add up to the mother's
+//! four-momentum. At a threshold, rounding can put this mass below the sum
+//! of the daughter masses, so use the stored mass in that case.
 double rest_frame_mass(const iSS_Hadron &mother, double daughter_masses) {
     const double E = mother.E;
     const double p2 =
-        (static_cast<double>(mother.px) * mother.px
-         + static_cast<double>(mother.py) * mother.py
-         + static_cast<double>(mother.pz) * mother.pz);
+        mother.px * mother.px + mother.py * mother.py + mother.pz * mother.pz;
     const double m2 = E * E - p2;
     if (m2 > daughter_masses * daughter_masses) return sqrt(m2);
     return mother.mass;

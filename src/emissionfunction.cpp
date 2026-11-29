@@ -4522,8 +4522,8 @@ std::string EmissionFunctionArray::add_one_sampled_particle(
 }
 
 void EmissionFunctionArray::store_sample(
-    long event_index, int pid, float mass, float energy, float px, float py,
-    float pz, float t, float x, float y, float z) {
+    long event_index, int pid, float mass, double energy, double px, double py,
+    double pz, float t, float x, float y, float z) {
     (*Hadron_list)[event_index - 1]->push_back(
         {pid, mass, energy, px, py, pz, t, x, y, z});
 }

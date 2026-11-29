@@ -198,8 +198,8 @@ class EmissionFunctionArray {
     void sample_spectra(TransportEventStreams *streams = nullptr);
 
     void store_sample(
-        long event_index, int pid, float mass, float energy, float px, float py,
-        float pz, float t, float x, float y, float z);
+        long event_index, int pid, float mass, double energy, double px,
+        double py, double pz, float t, float x, float y, float z);
     void combine_samples_to_OSCAR();
     std::string OSCAR_header_filename, OSCAR_output_filename;
     void combine_samples_to_gzip_file();

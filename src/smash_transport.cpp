@@ -191,11 +191,10 @@ std::vector<iSS_Hadron> SmashTransport::evolve(
         const auto &r = particle.position();
         result.push_back(
             {particle.pdgcode().get_decimal(),
-             static_cast<float>(particle.effective_mass()),
-             static_cast<float>(p.x0()), static_cast<float>(p.x1()),
-             static_cast<float>(p.x2()), static_cast<float>(p.x3()),
-             static_cast<float>(r.x0()), static_cast<float>(r.x1()),
-             static_cast<float>(r.x2()), static_cast<float>(r.x3())});
+             static_cast<float>(particle.effective_mass()), p.x0(), p.x1(),
+             p.x2(), p.x3(), static_cast<float>(r.x0()),
+             static_cast<float>(r.x1()), static_cast<float>(r.x2()),
+             static_cast<float>(r.x3())});
     }
     return result;
 #else

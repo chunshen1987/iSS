@@ -86,7 +86,7 @@ typedef struct {
 struct iSS_Hadron {
     int pid;
     float mass;
-    float E, px, py, pz;
+    double E, px, py, pz;
     float t, x, y, z;
 };
 

@@ -42,6 +42,7 @@ def run(work, *settings, count=3, seed=1, threads=2):
     assert not list(work.glob("fort.*"))
     assert not list(work.glob("samples_*.dat"))
     assert not (work / "OSCAR.DAT").exists()
+    return result
 
 
 def check_binary(data, events):
@@ -112,6 +113,14 @@ with TemporaryDirectory() as workdir:
 
     run(work, "MC_sampling=4", "smash_seed=17", "use_binary_format=0", seed=17)
     assert not list(work.glob("particle_samples.*"))
+
+    (tables / "chosen_particles_SMASH.dat").write_text("211\n")
+    # Reduce the proper time so highly boosted particles are emitted by END_TIME.
+    surface[0] = "1"
+    (work / "surface.dat").write_text(" ".join(surface) + "\n")
+    boosted = run(work, "MC_sampling=4", "y_LB=-5", "y_RB=5")
+    assert "Provided 4-momentum" not in boosted.stdout + boosted.stderr
+    check_binary((work / "particle_samples.bin").read_bytes(), 3)
 
     surface[4] = "0"
     (work / "surface.dat").write_text(" ".join(surface) + "\n")
