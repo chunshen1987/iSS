@@ -3294,8 +3294,7 @@ int EmissionFunctionArray::compute_number_of_sampling_needed(
     }
     if (!std::isfinite(dNdy_thermal_pion) || dNdy_thermal_pion <= 0.) return 1;
 
-    double nev_needed =
-        std::trunc(number_of_particles_needed / (6. * dNdy_thermal_pion));
+    double nev_needed = number_of_particles_needed / (6. * dNdy_thermal_pion);
     if (!boost_invariant_) {
         nev_needed *= 10;
     }

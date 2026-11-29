@@ -1049,8 +1049,7 @@ int FSSW::compute_number_of_sampling_needed(double number_of_particles_needed) {
     }
     if (number_of_particles_needed <= 0.) return 1;
 
-    double nev_needed =
-        std::floor(number_of_particles_needed / (6. * dNdy_thermal_pion));
+    double nev_needed = number_of_particles_needed / (6. * dNdy_thermal_pion);
     if (hydro_mode == 2) {
         nev_needed *= 10.;
     }
