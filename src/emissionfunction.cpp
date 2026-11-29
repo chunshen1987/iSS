@@ -302,7 +302,8 @@ EmissionFunctionArray::EmissionFunctionArray(
     gsl_rng_env_setup();
     gsl_type_random_number = gsl_rng_default;
     gsl_random_r = gsl_rng_alloc(gsl_type_random_number);
-    gsl_rng_set(gsl_random_r, ran_gen_ptr->get_seed());
+    gsl_rng_set(
+        gsl_random_r, ran_gen_ptr->seed_for_call(ran_gen_ptr->get_seed()));
 
     // arrays for bulk delta f coefficients
     if (INCLUDE_BULK_DELTAF == 1 && bulk_deltaf_kind == 0) {
@@ -3281,10 +3282,14 @@ double EmissionFunctionArray::calculate_total_FZ_energy_flux() {
 int EmissionFunctionArray::compute_number_of_sampling_needed(
     int number_of_particles_needed) {
     double dNdy_thermal_pion = 0.;
-    calculate_dN_dxtdy_for_one_particle_species(1);  // 1 for thermal pion^+
-    for (long l = 0; l < FO_length; l++) {
-        dNdy_thermal_pion +=
-            (std::max(0.0, dN_dxtdy_for_one_particle_species[l]));
+    for (int idx = 0; idx < Nparticles; idx++) {
+        if (particles[idx].monval != 211) continue;  // thermal pion^+
+        calculate_dN_dxtdy_for_one_particle_species(idx);
+        for (long l = 0; l < FO_length; l++) {
+            dNdy_thermal_pion +=
+                (std::max(0.0, dN_dxtdy_for_one_particle_species[l]));
+        }
+        break;
     }
     if (!std::isfinite(dNdy_thermal_pion) || dNdy_thermal_pion <= 0.) return 1;
 

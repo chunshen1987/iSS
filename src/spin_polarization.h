@@ -25,6 +25,12 @@ class SpinPolarization {
     const int Nphi_ = 48;
     const int Ny_ = 51;
 
+    // A boost-invariant surface stores its cells at eta_s = 0 and is
+    // integrated over eta_s around the rapidity of the particle.
+    const bool boost_invariant_;
+    const double eta_s_range_ = 3.0;
+    const int half_eta_s_points_ = 30;
+
     std::vector<double> pT_arr_, phi_arr_, y_arr_;
     std::vector<double> cos_phi_arr_, sin_phi_arr_;
 

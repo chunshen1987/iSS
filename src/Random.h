@@ -12,6 +12,7 @@ namespace RandomUtil {
 class Random {
   private:
     long seed;
+    std::uint32_t sampling_calls_ = 0;
     std::unique_ptr<std::mt19937> ran_generator;
     std::uniform_real_distribution<double> rand_uniform_dist;
 
@@ -26,6 +27,13 @@ class Random {
         return (static_cast<std::uint32_t>((*ran_generator)()));
     }
     int get_seed() const { return (seed); }
+
+    //! Marks the start of a new batch of samples drawn with this generator.
+    void begin_sampling_call() { ++sampling_calls_; }
+    //! A seed for other generators used by the current batch. The first
+    //! batch uses base itself. Later batches get different positive seeds
+    //! derived from base, without drawing from this generator.
+    long seed_for_call(long base) const;
 };
 
 }  // namespace RandomUtil

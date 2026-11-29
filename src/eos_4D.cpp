@@ -413,10 +413,10 @@ void EOS_4D::get_tilde_variables(
     TildeVar[3] = static_cast<float>(mustilde);
 }
 
-void EOS_4D::initialize_eos() {
+void EOS_4D::initialize_eos(const std::string &table_path) {
     messenger.info("Read in 4D EOS");
 
-    const std::string path = "./iSS_tables/EOS_tables/HRG4D/";
+    const std::string path = table_path + "/EOS_tables/HRG4D/";
     messenger << "from path " << path;
     messenger.flush("info");
 
@@ -430,12 +430,13 @@ void EOS_4D::initialize_eos() {
     messenger.info("Done reading EOS.");
 }
 
-void EOS_4D::initialize_dfCoeffs(const int dfType) {
+void EOS_4D::initialize_dfCoeffs(
+    const std::string &table_path, const int dfType) {
     messenger.info("Read in deltaf Coeffs for EoS 4D");
-    std::string EOSPath = "./iSS_tables/EOS_tables/HRG4D/";
+    std::string EOSPath = table_path + "/EOS_tables/HRG4D/";
     initialize_grid(EOSPath + "HRG_t_b.dat");
 
-    std::string dfCoeffsPath = "./iSS_tables/deltaf_tables/urqmd/";
+    std::string dfCoeffsPath = table_path + "/deltaf_tables/urqmd/";
     std::string dfFileName = "NEoS4D_22mom_deltafCoeff.bin";
     if (dfType == 1) {
         dfFileName = "NEoS4D_CE_deltafCoeff.bin";

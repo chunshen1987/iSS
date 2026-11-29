@@ -281,7 +281,8 @@ void iSS::sample_microcanonical(const SampleEventSink &consume) {
     Table chosen(chosen_particle_table());
     sample_microcanonical_events(
         FOsurf_array_, particle_, chosen, *paraRdr_ptr,
-        ran_gen_ptr_->get_seed(), consume);
+        static_cast<int>(ran_gen_ptr_->seed_for_call(ran_gen_ptr_->get_seed())),
+        consume);
 #else
     (void)consume;
     throw std::invalid_argument(
@@ -299,6 +300,8 @@ int iSS::generate_samples() {
         messager.error("Choose at most one in-memory transport backend");
         return 1;
     }
+    // Repeated calls must not reuse the seeds of the previous batch.
+    ran_gen_ptr_->begin_sampling_call();
     const char *transport_name = run_smash ? "SMASH" : "UrQMD";
     std::unique_ptr<UrqmdTransport> urqmd;
     std::unique_ptr<SmashTransport> smash;
@@ -328,7 +331,8 @@ int iSS::generate_samples() {
                     + " requires a positive integer seed from randomSeed or "
                     + seed_key);
             }
-            const int transport_seed = static_cast<int>(seed);
+            const int transport_seed = static_cast<int>(
+                ran_gen_ptr_->seed_for_call(static_cast<long>(seed)));
             if (run_smash) {
                 smash.reset(new SmashTransport(
                     paraRdr_ptr->getVal("smash_end_time", 8000.),

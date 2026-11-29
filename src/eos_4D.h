@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstddef>
 #include <fstream>
+#include <string>
 #include <vector>
 
 #include "pretty_ostream.h"
@@ -75,8 +76,9 @@ class EOS_4D {
     EOS_4D();
     ~EOS_4D();
 
-    void initialize_eos();
-    void initialize_dfCoeffs(const int dfType = 0);
+    //! table_path is the iSS_tables folder. The tables are for UrQMD hadrons.
+    void initialize_eos(const std::string &table_path);
+    void initialize_dfCoeffs(const std::string &table_path, const int dfType);
 
     double get_temperature(
         double e, double rhob, double rhoq = 0.0, double rhos = 0.0) const;

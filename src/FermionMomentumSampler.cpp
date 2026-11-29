@@ -39,12 +39,12 @@ double FermionMomentumSampler::CDF_0(
     if (trunc_order_ > 5) {
         res = -exp(mtilde) * log((1. + exp(-Etilde)) / (1. + exp(-mtilde)));
     } else {
-        int sign = 1;
+        double sign = 1.;
         for (int n = 0; n < trunc_order_; n++) {
             int n1 = n + 1;
             res += (sign / n1) * exp(-mtilde * n)
                    * (1. - exp((mtilde - Etilde) * n1));
-            sign *= -1;
+            sign *= -1.;
         }
     }
     return (res);
@@ -66,7 +66,8 @@ double FermionMomentumSampler::CDF_2(const double Etilde) const {
 
 double FermionMomentumSampler::CDF_2(
     const double Etilde, const double mtilde) const {
-    return evaluate_cdf_terms<false, true>(Etilde, mtilde, trunc_order_)[1];
+    return evaluate_cdf_terms<false, true, true>(
+        Etilde, mtilde, trunc_order_)[1];
 }
 
 std::array<double, 2> FermionMomentumSampler::CDF_12(double Etilde) const {

@@ -161,7 +161,14 @@ read_FOdata::read_FOdata(
     if (paraRdr->getVal("regulateEOS", 0) == 1 && eos_has_HRG_table) {
         regulateEOS_ = true;
         if (iEOS_MUSIC_ == 20) {
-            eos_4d_.initialize_eos();
+            if (afterburner_type_ != AfterburnerType::UrQMD) {
+                messager << "EOS_to_use = 20 with regulateEOS = 1 has only "
+                         << "UrQMD tables. Set afterburner_type = 1 or "
+                         << "regulateEOS = 0.";
+                messager.flush("error");
+                exit(1);
+            }
+            eos_4d_.initialize_eos(table_path_);
             if (paraRdr->exist("MC_sampling")
                 && paraRdr->getVal("MC_sampling") == 4
                 && paraRdr->getVal("deltaf_max_ratio", 1.) > 0.
@@ -169,9 +176,9 @@ read_FOdata::read_FOdata(
                     || paraRdr->getVal("include_deltaf_bulk", 1) != 0)) {
                 const int deltaf_kind = paraRdr->getVal("bulk_deltaf_kind", 20);
                 if (deltaf_kind == 21) {
-                    eos_4d_.initialize_dfCoeffs(1);
+                    eos_4d_.initialize_dfCoeffs(table_path_, 1);
                 } else if (deltaf_kind == 20) {
-                    eos_4d_.initialize_dfCoeffs(0);
+                    eos_4d_.initialize_dfCoeffs(table_path_, 0);
                 }
             }
         } else {

@@ -38,4 +38,23 @@ int main(int argc, char *argv[]) {
         }
     }
     std::cout << "Repeated shell() calls produce the same fixed-seed event.\n";
+
+    // generate_samples() continues the random streams. FSSW draws its
+    // multiplicities from a separate generator than its momenta.
+    parameters->setVal("number_of_repeated_sampling", 20);
+    if (sampler.shell() != 0) return 1;
+    const auto multiplicities = [&sampler] {
+        std::vector<std::size_t> sizes;
+        for (int i = 0; i < sampler.get_number_of_sampled_events(); ++i)
+            sizes.push_back(sampler.get_hadron_list_iev(i)->size());
+        return sizes;
+    };
+    const auto first_sizes = multiplicities();
+    if (sampler.generate_samples() != 0) return 1;
+    if (first_sizes.empty() || first_sizes == multiplicities()) {
+        std::cerr << "generate_samples() repeated the multiplicities of the "
+                  << "previous call\n";
+        return 1;
+    }
+    std::cout << "Repeated generate_samples() calls give new events.\n";
 }

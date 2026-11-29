@@ -50,3 +50,26 @@ flipped: "dropped 1 cells with u.dsigma < 0 (50% of the total
   downloaded by `iSS_tables/EOS_tables/download_HRG4D.sh` and
   `iSS_tables/deltaf_tables/urqmd/download_NEoS4D_deltafCoeffs.sh`. Those
   tables are listed in `.gitignore` (`7ec0e14`).
+
+# Second code review of dev: findings and fixes
+
+A later `/code-review` of `dev` reported 10 findings. The choice of the
+afterburner for EoS 9 and 91 was intended and stays as it is: a mismatch
+prints a warning and turns on `regulateEOS`
+([music_eos_afterburner_selection.md](music_eos_afterburner_selection.md));
+only `CLAUDE.md` was out of date. The others are fixed.
+
+| # | Where | Problem | Fix | How it was checked |
+|---|---|---|---|---|
+| 1 | `FSSW.cpp`, constructor | EoS 20 with `bulk_deltaf_kind = 21` used the raw 4D columns (c2_hat, zeta_hat, eta_hat) in formulas that expect (1/zeta_hat, 1/3 - c2_hat, eta_hat) | `convertCECoefficients`, shared with the 2D table | One cell with Π = −0.00197 GeV/fm³: turning the bulk δf on shifts the sampled pressure by −0.00194 GeV/fm³; before, by less than the statistical error |
+| 2 | `spin_polarization.cpp` | Boost-invariant surfaces were summed only at η_s = 0 | Integrate over η_s within ±3 of the particle rapidity, with the vorticity, shear and ∇(μ_B/T) arrays boosted to each slice (contravariant Cartesian components at η_s = 0) | Three random cells: dN/dy is flat, and dN and S^μ agree with the same cells expanded into a 3+1D surface to 1e-5 for \|y\| ≤ 2.5 |
+| 3 | `iSS.cpp`, `FSSW.cpp`, `emissionfunction.cpp` | Repeated `generate_samples()` reused the microcanonical and transport seeds, and the multiplicity seed in modes 1–4 | `Random::seed_for_call`: the first call after `set_random_seed` keeps its seed, later calls derive new ones | `tests/TestRepeatedSampling.cpp`, which fails before the fix; mode 1 checked the same way by hand. The microcanonical and in-memory transport paths were not run |
+| 4 | `eos_4D.cpp`, `readindata.cpp` | The 4D tables ignored `table_path` and were used with any afterburner, although they exist only for UrQMD | Use `table_path`; exit when EoS 20 with `regulateEOS = 1` runs with another afterburner | EoS 20 with `afterburner_type = 2`: clear error; with 1: runs |
+| 6 | `FSSW.cpp`, `emissionfunction.cpp` | The thermal pion was particle index 1, which is the electron in `pdg-SMASH.dat` | Look up PDG 211 | Same cell, 200000 particles: SMASH 3520 → 9310 events, UrQMD 9160 before and after |
+| 7 | `spin_polarization.cpp` | The dN columns lacked g/(2π)³ | Apply it to dN and to the S^μ numerators | Independent Cooper-Frye integral of the same cells |
+| 8 | `MomentumSamplerBase.h`, `FermionMomentumSampler.cpp` | The fermion E² CDF series did not alternate, and `CDF_0` used integer division | Alternate it; use floating point | ⟨p⟩ against numerical integration at T = 0.15 GeV: nucleon at μ = 0.5 GeV −0.54% → −0.02%, at 0.9 GeV −0.46% → +0.02%; m ≈ 0 fermion −14% → +0.04% |
+| 9 | `FSSW.cpp`, destructor | Scalar `delete` for `new[]` arrays (`bulk_deltaf_kind = 11`) | `delete[]` | Clean run under AddressSanitizer |
+
+With #8 the sampled fermion momenta change, so fixed-seed results differ
+from earlier versions. EoS 20 runs with a non-UrQMD afterburner now stop
+unless `regulateEOS = 0`.

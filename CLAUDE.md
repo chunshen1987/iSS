@@ -25,7 +25,7 @@ mkdir -p build && cd build && cmake .. && make -j8 && make install && cd ..
 
 - The defaults are `iSS_parameters.dat`, `results`, and `surface.dat`.
 - Any `key=value` argument overrides a parameter from the file (`ParameterReader::readFromArguments`).
-- **Run from the repo root.** Table paths are relative (`iSS_tables/...`, and `eos_4D.cpp` hard-codes `./iSS_tables/EOS_tables/HRG4D/` and `./iSS_tables/deltaf_tables/urqmd/`).
+- **Run from the repo root.** Table paths are relative (`iSS_tables/...`, and the 4D EoS reads `EOS_tables/HRG4D/` and `deltaf_tables/urqmd/` under the table path).
 - `work_dir` must contain a `music_input` file. iSS reads hydro settings from it: `EOS_to_use`, `Include_Bulk_Visc_Yes_1_No_0`, `Include_Rhob_Yes_1_No_0`, `turn_on_baryon_diffusion`, `freeze_surface_in_binary`, `output_vorticity`.
 
 Tests are end-to-end sampling checks on a single fluid cell (the same ones CI runs in `.github/workflows/BuildTest.yml`). Run them from the repo root after `make install`:
@@ -44,8 +44,8 @@ bash tests/RunAutoTestIdeal1.sh      # one script per test: RunAutoTest{Ideal,Vi
 The flow is `main.cpp` → `iSS::shell()` (`iSS.cpp`):
 
 1. **Surface input**: `read_FOdata` (`readindata.cpp`) reads the surface according to `hydro_mode` (VISH2+1, or MUSIC boost-invariant or 3+1D, text or binary) and the `music_input` flags.
-   - It sets `iEOS_MUSIC` and picks the afterburner, which also selects the particle table. EOS 9 forces UrQMD and 91 forces SMASH.
-   - With `regulateEOS = 1`, it recomputes T and μ from an HRG EoS table, only for EoS 9, 91, 12, 14 and 20 (others are left as they are). `EOS_to_use = 20` uses the 4D (μB, μQ, μS) `EOS_4D` class instead of the 2D tables.
+   - It sets `iEOS_MUSIC` and takes the afterburner from `afterburner_type` (1 UrQMD, 2 SMASH, otherwise PDG decay), which also selects the particle table. The EoS does not override this choice: EOS 9 without UrQMD, or EOS 91 without SMASH, only prints a warning and turns on `regulateEOS` (see `doc/music_eos_afterburner_selection.md`).
+   - With `regulateEOS = 1`, it recomputes T and μ from an HRG EoS table, only for EoS 9, 91, 12, 14 and 20 (others are left as they are). `EOS_to_use = 20` uses the 4D (μB, μQ, μS) `EOS_4D` class instead of the 2D tables. Its tables are for UrQMD only, so another afterburner is an error.
    - `iSS` then transforms the cells to the local rest frame (`FO_surf_LRF`).
 2. **Sampling** (`MC_sampling`):
    - `4` → `FSSW` (`FSSW.cpp`): the fast, default sampler. It samples hadron counts per cell, then momenta in the LRF via `MomentumSamplerBase`, `BosonMomentumSampler` and `FermionMomentumSampler`, then boosts them back to the lab frame.

@@ -212,7 +212,8 @@ FSSW::FSSW(
     gsl_rng_env_setup();
     gsl_type_random_number = gsl_rng_default;
     gsl_random_r = gsl_rng_alloc(gsl_type_random_number);
-    gsl_rng_set(gsl_random_r, ran_gen_ptr->get_seed());
+    gsl_rng_set(
+        gsl_random_r, ran_gen_ptr->seed_for_call(ran_gen_ptr->get_seed()));
 
     // arrays for bulk delta f coefficients
     if (INCLUDE_BULK_DELTAF) {
@@ -259,6 +260,10 @@ FSSW::FSSW(
         if (iEoS_MUSIC_ == 20) {
             if (NEoS_deltaf_kind_ >= 0) {
                 visCoefficients = surf.visCoeffs;
+            }
+            if (NEoS_deltaf_kind_ == 1) {
+                // the 4D table stores {c2_hat, zeta_hat, eta_hat}
+                convertCECoefficients(visCoefficients);
             }
         } else if (NEoS_deltaf_kind_ == 1) {
             getCENEOSBQSCoefficients(
@@ -322,9 +327,9 @@ FSSW::~FSSW() {
                 delete[] deltaf_bulk_coeff_14mom_c1_tb_[i];
                 delete[] deltaf_bulk_coeff_14mom_c2_tb_[i];
             }
-            delete deltaf_bulk_coeff_14mom_c0_tb_;
-            delete deltaf_bulk_coeff_14mom_c1_tb_;
-            delete deltaf_bulk_coeff_14mom_c2_tb_;
+            delete[] deltaf_bulk_coeff_14mom_c0_tb_;
+            delete[] deltaf_bulk_coeff_14mom_c1_tb_;
+            delete[] deltaf_bulk_coeff_14mom_c2_tb_;
         }
     }
 
@@ -1029,9 +1034,12 @@ void FSSW::calculate_dN_analytic(
 
 int FSSW::compute_number_of_sampling_needed(double number_of_particles_needed) {
     double dNdy_thermal_pion = 0.;
-    calculate_dN_dxtdy_for_one_particle_species(1);  // 1 for thermal pion^+
-    for (long l = 0; l < FO_length; l++) {
-        dNdy_thermal_pion += dN_dxtdy_for_one_particle_species[l];
+    const int pion_idx = getParticleInfo(211);  // thermal pion^+
+    if (pion_idx >= 0) {
+        calculate_dN_dxtdy_for_one_particle_species(pion_idx);
+        for (long l = 0; l < FO_length; l++) {
+            dNdy_thermal_pion += dN_dxtdy_for_one_particle_species[l];
+        }
     }
     if (!std::isfinite(dNdy_thermal_pion) || dNdy_thermal_pion <= 0.) {
         messager_.warning(
@@ -1702,9 +1710,17 @@ void FSSW::getCENEOSBQSCoefficients(
 
         interpCoeff[i - 2] = temp1 * (1. - e_frac) + temp2 * e_frac;
     }
-    visCoefficients[0] = 1. / interpCoeff[1];
-    visCoefficients[1] = 1. / 3. - interpCoeff[0];
-    visCoefficients[2] = interpCoeff[2];
+    convertCECoefficients(interpCoeff);
+    visCoefficients = interpCoeff;
+}
+
+//! Converts {c2_hat, zeta_hat, eta_hat} from the Chapman-Enskog tables to
+//! {1/zeta_hat, 1/3 - c2_hat, eta_hat}, which the delta f formulas use.
+void FSSW::convertCECoefficients(std::vector<double> &coefficients) {
+    const double c2_hat = coefficients[0];
+    const double zeta_hat = coefficients[1];
+    coefficients[0] = 1. / zeta_hat;
+    coefficients[1] = 1. / 3. - c2_hat;
 }
 
 void FSSW::get22momNEOSBQSCoefficients(

@@ -24,6 +24,51 @@ using std::scientific;
 using std::setprecision;
 using std::setw;
 
+namespace {
+
+//! boost the (t, z) components of a contravariant vector along z
+void boost_tz(
+    double &t, double &z, const double cosh_eta, const double sinh_eta) {
+    const double t_new = cosh_eta * t + sinh_eta * z;
+    z = cosh_eta * z + sinh_eta * t;
+    t = t_new;
+}
+
+//! omega^{mu nu}: {tx, ty, tz, xy, xz, yz}, antisymmetric
+void boost_antisymmetric(
+    float omega[6], const double cosh_eta, const double sinh_eta) {
+    double tx = omega[0], zx = -omega[4];
+    double ty = omega[1], zy = -omega[5];
+    boost_tz(tx, zx, cosh_eta, sinh_eta);
+    boost_tz(ty, zy, cosh_eta, sinh_eta);
+    omega[0] = tx;
+    omega[1] = ty;
+    omega[4] = -zx;
+    omega[5] = -zy;  // tz and xy do not change
+}
+
+//! sigma^{mu nu}: {tt, tx, ty, tz, xx, xy, xz, yy, yz, zz}, symmetric
+void boost_symmetric(
+    float sigma[10], const double cosh_eta, const double sinh_eta) {
+    double tx = sigma[1], zx = sigma[6];
+    double ty = sigma[2], zy = sigma[8];
+    boost_tz(tx, zx, cosh_eta, sinh_eta);
+    boost_tz(ty, zy, cosh_eta, sinh_eta);
+    const double tt = sigma[0], tz = sigma[3], zz = sigma[9];
+    const double cc = cosh_eta * cosh_eta;
+    const double ss = sinh_eta * sinh_eta;
+    const double cs = cosh_eta * sinh_eta;
+    sigma[0] = cc * tt + 2. * cs * tz + ss * zz;
+    sigma[3] = cs * (tt + zz) + (cc + ss) * tz;
+    sigma[9] = ss * tt + 2. * cs * tz + cc * zz;
+    sigma[1] = tx;
+    sigma[6] = zx;
+    sigma[2] = ty;
+    sigma[8] = zy;
+}
+
+}  // namespace
+
 SpinPolarization::SpinPolarization(
     const std::vector<FO_surf> &FOsurf_ptr,
     const std::vector<particle_info> &particles, std::string path,
@@ -32,7 +77,8 @@ SpinPolarization::SpinPolarization(
       table_path_(table_path),
       FOsurf_ptr_(FOsurf_ptr),
       particle_info_(particles),
-      paraRdr_(paraRdr) {
+      paraRdr_(paraRdr),
+      boost_invariant_(paraRdr.getVal("hydro_mode") != 2) {
     double dpT = 3.0 / NpT_;
     pT_arr_.resize(NpT_);
     for (int i = 0; i < NpT_; i++) pT_arr_[i] = (i + 0.5) * dpT;
@@ -169,7 +215,9 @@ void SpinPolarization::compute_spin_polarization(
          << vorticity_typenames_[ivor_type] << endl;
 
     const double mass = POI_info.mass;
-    const double prefactor = 1. / (2. * mass);
+    // Cooper-Frye normalization g/(2 pi)^3
+    const double norm = POI_info.gspin / (8. * M_PI * M_PI * M_PI);
+    const double prefactor = norm / (2. * mass);
 
     for (int iy = 0; iy < Ny_; iy++) {
         cout << "progress: " << iy << "/" << Ny_ << endl;
@@ -209,7 +257,7 @@ void SpinPolarization::compute_spin_polarization(
                     POI_info, pmu, ivor_type, dN, Smu, Smu_LRF, SmuSIP1,
                     SmuSIP1_LRF, SmuSIP2, SmuSIP2_LRF, SmuFull, SmuFull_LRF);
 
-                dN_pTdpTdphidy_[iy][ipT][iphi] = dN;
+                dN_pTdpTdphidy_[iy][ipT][iphi] = norm * dN;
                 for (int mu = 0; mu < 4; mu++) {
                     Smu_pTdpTdphidy_[iy][ipT][iphi][mu] = prefactor * Smu[mu];
                     SmuLRF_pTdpTdphidy_[iy][ipT][iphi][mu] =
@@ -636,26 +684,49 @@ void SpinPolarization::compute_spin_polarization_for_a_given_p(
     double SmuSIP1_tmp[4] = {0., 0., 0., 0.};
     double SmuSIP2_tmp[4] = {0., 0., 0., 0.};
     double SmuFull_tmp[4] = {0., 0., 0., 0.};
+    // eta_s slices, only used for a boost-invariant surface
+    const long n_eta_s = boost_invariant_ ? 2 * half_eta_s_points_ + 1 : 1;
+    const double deta_s = eta_s_range_ / half_eta_s_points_;
+    const double slice_weight = boost_invariant_ ? deta_s : 1.;
+    const double m_perp =
+        sqrt(POI_info.mass * POI_info.mass + pmu[1] * pmu[1] + pmu[2] * pmu[2]);
+    const double rapidity = asinh(pmu[3] / m_perp);
+    const long n_slices = static_cast<long>(FOsurf_ptr_.size()) * n_eta_s;
 #pragma omp parallel for reduction(                              \
         + : Smu_tmp[ : 4], SmuSIP1_tmp[ : 4], SmuSIP2_tmp[ : 4], \
             SmuFull_tmp[ : 4], dN)
-    for (unsigned int i = 0; i < FOsurf_ptr_.size(); i++) {
-        const FO_surf &surf = FOsurf_ptr_[i];
+    for (long islice = 0; islice < n_slices; islice++) {
+        const FO_surf &surf = FOsurf_ptr_[islice / n_eta_s];
+        const double y_minus_eta_s =
+            deta_s * (half_eta_s_points_ - islice % n_eta_s);
+        double cosh_eta = surf.cosh_eta;
+        double sinh_eta = surf.sinh_eta;
+        if (boost_invariant_) {
+            cosh_eta = cosh(rapidity - y_minus_eta_s);
+            sinh_eta = sinh(rapidity - y_minus_eta_s);
+        }
         const float tau = surf.tau;
-        const float ut = surf.u0 * surf.cosh_eta + surf.u3 * surf.sinh_eta;
+        const float ut = surf.u0 * cosh_eta + surf.u3 * sinh_eta;
         const float ux = surf.u1;
         const float uy = surf.u2;
-        const float uz = surf.u0 * surf.sinh_eta + surf.u3 * surf.cosh_eta;
-        const float ptau = pmu[0] * surf.cosh_eta - pmu[3] * surf.sinh_eta;
-        const float tau_peta =
-            pmu[3] * surf.cosh_eta - pmu[0] * surf.sinh_eta;  // tau*p^eta
+        const float uz = surf.u0 * sinh_eta + surf.u3 * cosh_eta;
+        float ptau = pmu[0] * cosh_eta - pmu[3] * sinh_eta;
+        float tau_peta = pmu[3] * cosh_eta - pmu[0] * sinh_eta;  // tau*p^eta
+        if (boost_invariant_) {
+            ptau = m_perp * cosh(y_minus_eta_s);
+            tau_peta = m_perp * sinh(y_minus_eta_s);
+        }
         const double mu =
             (POI_info.baryon * surf.muB + POI_info.strange * surf.muS
              + POI_info.charge * surf.muQ);
+        // the Milne form avoids the cancellations at large rapidity
         const double pdotu =
-            pmu[0] * ut - pmu[1] * ux - pmu[2] * uy - pmu[3] * uz;
+            boost_invariant_
+                ? (ptau * surf.u0 - pmu[1] * ux - pmu[2] * uy
+                   - tau_peta * surf.u3)
+                : (pmu[0] * ut - pmu[1] * ux - pmu[2] * uy - pmu[3] * uz);
         const double pdsigma =
-            (tau
+            (slice_weight * tau
              * (ptau * surf.da0 + pmu[1] * surf.da1 + pmu[2] * surf.da2
                 + tau_peta * surf.da3 / tau)
              / hbarC3);  // [GeV^-2]
@@ -666,15 +737,28 @@ void SpinPolarization::compute_spin_polarization_for_a_given_p(
         dN += pdsigma * f0;
 
         // thermal vorticity
-        const float omega_tx = surf.vorticity_arr[6 * ivor_type + 0];
-        const float omega_ty = surf.vorticity_arr[6 * ivor_type + 1];
-        const float omega_tz = surf.vorticity_arr[6 * ivor_type + 2];
-        const float omega_xy = surf.vorticity_arr[6 * ivor_type + 3];
-        const float omega_xz = surf.vorticity_arr[6 * ivor_type + 4];
-        const float omega_yz = surf.vorticity_arr[6 * ivor_type + 5];
-
+        float omega[6];
+        for (int j = 0; j < 6; j++)
+            omega[j] = surf.vorticity_arr[6 * ivor_type + j];
         float sigma[10];
         for (int j = 0; j < 10; j++) sigma[j] = surf.vorticity_arr[24 + j];
+        float DmuB_over_T[4];
+        for (int j = 0; j < 4; j++) DmuB_over_T[j] = surf.vorticity_arr[34 + j];
+        if (boost_invariant_) {
+            // the arrays are contravariant Cartesian components at eta_s = 0
+            boost_antisymmetric(omega, cosh_eta, sinh_eta);
+            boost_symmetric(sigma, cosh_eta, sinh_eta);
+            double Dt = DmuB_over_T[0], Dz = DmuB_over_T[3];
+            boost_tz(Dt, Dz, cosh_eta, sinh_eta);
+            DmuB_over_T[0] = Dt;
+            DmuB_over_T[3] = Dz;
+        }
+        const float omega_tx = omega[0];
+        const float omega_ty = omega[1];
+        const float omega_tz = omega[2];
+        const float omega_xy = omega[3];
+        const float omega_xz = omega[4];
+        const float omega_yz = omega[5];
 
         float Smu_th[4] = {0., 0., 0., 0.};
         Smu_th[0] =
@@ -767,8 +851,6 @@ void SpinPolarization::compute_spin_polarization_for_a_given_p(
 
         // muB induced Polarization
         float Smu_muIP[4] = {0., 0., 0., 0.};
-        float DmuB_over_T[4];
-        for (int j = 0; j < 4; j++) DmuB_over_T[j] = surf.vorticity_arr[34 + j];
         const double prefactorMuIP =
             prefactor * hbarC * POI_info.baryon / pdotu;
         Smu_muIP[0] = prefactorMuIP

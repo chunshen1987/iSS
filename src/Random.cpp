@@ -25,4 +25,16 @@ Random::Random(std::uint32_t key_hi, std::uint32_t key_lo, std::uint32_t stream)
     ran_generator = std::unique_ptr<std::mt19937>(new std::mt19937(seq));
 }
 
+long Random::seed_for_call(long base) const {
+    if (sampling_calls_ <= 1) return (base);
+    std::seed_seq seq {
+        static_cast<std::uint32_t>(base),
+        static_cast<std::uint32_t>(static_cast<std::uint64_t>(base) >> 32),
+        sampling_calls_};
+    std::uint32_t derived[1];
+    seq.generate(derived, derived + 1);
+    // the same range as the clock seeds above
+    return (1 + static_cast<long>(derived[0] % (1U << 30)));
+}
+
 }  // namespace RandomUtil

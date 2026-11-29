@@ -205,6 +205,7 @@ class FSSW {
     void getbulkvisCoefficients(
         const double Tdec, const double mu_B,
         std::vector<double> &bulkvisCoefficients);
+    static void convertCECoefficients(std::vector<double> &coefficients);
     void getCENEOSBQSCoefficients(
         const double Edec, const double nB,
         std::vector<double> &visCoefficients);

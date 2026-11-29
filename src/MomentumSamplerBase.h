@@ -12,7 +12,7 @@
 
 class MomentumSamplerBase {
   protected:
-    template <bool First, bool Second, bool AlternateFirst = false>
+    template <bool First, bool Second, bool Alternate = false>
     static std::array<double, 2> evaluate_cdf_terms(
         double Etilde, double mtilde, int order) {
         std::array<double, 2> result = {0., 0.};
@@ -28,12 +28,12 @@ class MomentumSamplerBase {
             }
             if (Second) {
                 result[1] +=
-                    (1. / (n1 * n1 * n1) * scale
+                    (sign / (n1 * n1 * n1) * scale
                      * ((mtilde * n1 * (mtilde * n1 + 2) + 2)
                         - tail * (Etilde * n1 * (Etilde * n1 + 2) + 2)));
             }
-            // The fermion first term alternates. Its second term has unit sign.
-            if (AlternateFirst) sign *= -1.;
+            // the Fermi-Dirac series alternates
+            if (Alternate) sign *= -1.;
         }
         return result;
     }
