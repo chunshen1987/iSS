@@ -2520,13 +2520,14 @@ void EmissionFunctionArray::shell(const SampleEventSink &consume) {
             Hadron_list->push_back(new vector<iSS_Hadron>);
         }
     }
+    if ((MC_sampling == 1 || MC_sampling == 3) && !boost_invariant_) {
+        messager << "MC_sampling = " << MC_sampling
+                 << " requires a boost-invariant surface";
+        messager.flush("error");
+        exit(1);
+    }
     int perform_sampling_during_calculation = 0;
     if (MC_sampling == 3) {
-        if (!boost_invariant_) {
-            messager.error(
-                "MC_sampling = 3 requires a boost-invariant surface");
-            exit(1);
-        }
         calculate_vn = 1;
         perform_sampling_during_calculation = !consume;
     }

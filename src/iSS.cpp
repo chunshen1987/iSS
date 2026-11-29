@@ -157,8 +157,11 @@ int iSS::shell() {
             }
         }
     }
-    if (sampling_mode == 3 && paraRdr_ptr->getVal("hydro_mode") == 2) {
-        messager.error("MC_sampling = 3 requires a boost-invariant surface");
+    if ((sampling_mode == 1 || sampling_mode == 3)
+        && paraRdr_ptr->getVal("hydro_mode") == 2) {
+        messager << "MC_sampling = " << sampling_mode
+                 << " requires a boost-invariant surface";
+        messager.flush("error");
         exit(1);
     }
 

@@ -65,7 +65,7 @@ calculate_vn = 0         # 1/0: whether to calculate the
 MC_sampling = 4          # Select the Monte-Carlo sampler
                          # (not required for spectra calculation). 
                          # 0: No sampling.
-                         # 1: use dN_dxtdetady to sample.
+                         # 1: use dN_dxtdetady to sample on boost-invariant surfaces
                          # 2: use dN_dxtdy to sample.
                          # 3: sample from dN_pTdpTdphidy on boost-invariant surfaces
                          #    (overwrites calculate_vn to be 1).

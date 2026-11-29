@@ -60,9 +60,11 @@ with TemporaryDirectory() as workdir:
         ratio = cosh_eta*math.expm1(mt_over_t)/math.expm1(mt_over_t*cosh_eta)
         assert math.isclose(shifted_yield/unshifted_yield, ratio, rel_tol=2e-5)
 
-    result = run(directory, "MC_sampling=3")
-    assert result.returncode == 1, result.stdout + result.stderr
-    assert "MC_sampling = 3 requires a boost-invariant surface" in result.stdout
+    for mode in (1, 3):
+        result = run(directory, f"MC_sampling={mode}")
+        assert result.returncode == 1, result.stdout + result.stderr
+        assert (f"MC_sampling = {mode} requires a boost-invariant surface"
+                in result.stdout)
 
     cell = CELL.copy()
     for surface_weight, expected_events in (("0.001", 100), ("0.000001", 100),
