@@ -1,12 +1,16 @@
 # External microcanonical sampler in iSS
 
 `MC_sampling = 5` wraps Chun Shen’s fork of `microcanonical_cooper_frye`
-at revision `a14d61e54614f92bfdc89674e74655bf120d11d6`. Enable it with
+at revision `da7157da5db9370619b0a4d88601f3d087ca04d7`. Enable it with
 `ISS_ENABLE_MICROCANONICAL=ON`. CMake links the upstream library target,
 which bundles its own PDG, vector, and RNG utilities. The mode 5 build
 fetches the sampler repository alone. A local checkout at this revision
 can be provided through `ISS_MICROCANONICAL_SOURCE_DIR`.
-[Sampler revision](https://github.com/chunshen1987/microcanonical_cooper_frye/commit/a14d61e54614f92bfdc89674e74655bf120d11d6)
+[Sampler revision](https://github.com/chunshen1987/microcanonical_cooper_frye/commit/da7157da5db9370619b0a4d88601f3d087ca04d7)
+
+This revision raises the sampler's CMake minimum to 3.15 and replaces a
+C-style cast in the binary MUSIC reader with `reinterpret_cast`. The
+reader still reads the same 34 floats per cell.
 
 iSS builds the upstream library as a position-independent static library.
 The bundled utility symbols remain in a private namespace so the SMASH
@@ -53,7 +57,8 @@ because upstream shares mutable state.
 ## Verification
 
 Build mode 5 on its own to reproduce the sampler regression. Add
-`-DISS_ENABLE_URQMD=ON -DISS_ENABLE_SMASH=ON` to exercise both afterburners.
+`-DISS_ENABLE_URQMD=ON -DISS_ENABLE_SMASH=ON -DISS_ENABLE_JAM=ON` to exercise
+the combined transport build.
 Existing installations and local checkouts can be selected through the
 CMake cache.
 
@@ -75,8 +80,14 @@ the mass shell, Cartesian emission coordinates, a zero-normal surface,
 and bitwise equality for a repeated 3+1D run with the same seed. A dilute
 one-cell case verifies three events through each transport backend.
 
-The updated revision passed the standalone mode 5 test using a local
-checkout and a clean FetchContent build with `link_with_lib=OFF`. The
+At `da7157d`, I verified the FetchContent checkout and rebuilt with
+UrQMD, SMASH, and JAM enabled. All eight CTest cases passed, including
+the mode 5 conservation and reproducibility checks, the mode 5 handoffs
+to UrQMD and SMASH, and mode 5 in the JAM CLI regression.
+
+The earlier bundled-utilities revision (`a14d61e`) passed the standalone
+mode 5 test using a local checkout and a clean FetchContent build with
+`link_with_lib=OFF`. The
 FetchContent test allowed Git access only to a local mirror of the pinned
 sampler repository and populated just that dependency. The standalone
 `libiSS.so` has no SMASH, PYTHIA, or sampler shared-library dependency.

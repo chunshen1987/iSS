@@ -1,4 +1,5 @@
 set(ISS_MICROCANONICAL_SOURCE_DIR "" CACHE PATH "Local microcanonical_cooper_frye sources")
+set(microcanonical_revision da7157da5db9370619b0a4d88601f3d087ca04d7)
 
 if (ISS_MICROCANONICAL_SOURCE_DIR)
     set(microcanonical_source "${ISS_MICROCANONICAL_SOURCE_DIR}")
@@ -9,7 +10,7 @@ else ()
     include(FetchContent)
     FetchContent_Declare(iss_microcanonical_source
         GIT_REPOSITORY https://github.com/chunshen1987/microcanonical_cooper_frye.git
-        GIT_TAG a14d61e54614f92bfdc89674e74655bf120d11d6
+        GIT_TAG "${microcanonical_revision}"
         # Configure below so the upstream library is static and its CLI is excluded.
         SOURCE_SUBDIR include)
     FetchContent_MakeAvailable(iss_microcanonical_source)
@@ -17,7 +18,7 @@ else ()
 endif ()
 
 if (NOT EXISTS "${microcanonical_source}/third_party/smash/src/random.cc")
-    message(FATAL_ERROR "Update the microcanonical sampler checkout to a14d61e54614f92bfdc89674e74655bf120d11d6 or newer with bundled SMASH utilities")
+    message(FATAL_ERROR "Use the pinned microcanonical sampler revision ${microcanonical_revision} or another checkout with bundled SMASH utilities")
 endif ()
 
 function(add_microcanonical_dependency source)
