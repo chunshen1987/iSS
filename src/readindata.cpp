@@ -135,17 +135,31 @@ read_FOdata::read_FOdata(
         afterburner_type_ = AfterburnerType::UrQMD;
     } else if (afterburner_id == 2) {
         afterburner_type_ = AfterburnerType::SMASH;
+    } else if (afterburner_id == 3) {
+        afterburner_type_ = AfterburnerType::JAM;
     } else {
         afterburner_type_ = AfterburnerType::PDG_Decay;
     }
+    const bool using_jam = afterburner_type_ == AfterburnerType::JAM;
     if ((iEOS_MUSIC_ == 9 && afterburner_type_ != AfterburnerType::UrQMD)
         || (iEOS_MUSIC_ == 91 && afterburner_type_ != AfterburnerType::SMASH)) {
         messager << "EOS_to_use = " << iEOS_MUSIC_ << " uses the "
                  << (iEOS_MUSIC_ == 9 ? "UrQMD" : "SMASH")
-                 << " hadron gas. Keeping afterburner_type = " << afterburner_id
-                 << " and enabling regulateEOS = 1.";
+                 << " hadron gas. Keeping afterburner_type = " << afterburner_id;
+        if (using_jam) {
+            messager << ".";
+        } else {
+            messager << " and enabling regulateEOS = 1.";
+            paraRdr->setVal("regulateEOS", 1);
+        }
         messager.flush("warning");
-        paraRdr->setVal("regulateEOS", 1);
+    }
+    if (using_jam) {
+        if (paraRdr->getVal("regulateEOS", 0) != 0) {
+            messager.warning(
+                "JAM HRG EOS tables are unavailable. Using regulateEOS = 0.");
+        }
+        paraRdr->setVal("regulateEOS", 0);
     }
 
     // only these EoS have a matching HRG table to regulate T and mu with:
@@ -1254,6 +1268,8 @@ int read_FOdata::read_resonances_list(std::vector<particle_info> &particle) {
         reso_filename = particle_table_path_ + "/pdg-SMASH.dat";
     } else if (afterburner_type_ == AfterburnerType::UrQMD) {
         reso_filename = particle_table_path_ + "/pdg-urqmd_v3.3+.dat";
+    } else if (afterburner_type_ == AfterburnerType::JAM) {
+        reso_filename = particle_table_path_ + "/pdg-JAM.dat";
     } else {
         reso_filename = particle_table_path_ + "/pdg-s95pv1.dat";
     }

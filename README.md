@@ -153,6 +153,36 @@ C++ callers can link the enabled `libiSS` and include `smash_transport.h`
 from `src`. `SmashTransport(end_time, seed).evolve(sample)` returns the
 final event as a `std::vector<iSS_Hadron>`.
 
+## In-memory JAM2 transport
+
+```sh
+cmake -S . -B build-jam -DISS_ENABLE_JAM=ON
+cmake --build build-jam --parallel 3
+./build-jam/src/iSS.e iSS_parameters.dat results surface.dat \
+  afterburner_type=3 run_jam_in_memory=1
+```
+
+CMake can fetch the pinned JAM2 source and its modified PYTHIA 8.244mod2.
+Set `ISS_JAM_SOURCE_DIR` and `ISS_JAM_PYTHIA_SOURCE_DIR` to use local source
+trees. The JAM2 build uses its own PYTHIA library and XML data alongside
+SMASH's. Keep the JAM2 dependency data available after installation or set
+`ISS_JAM_PYTHIA8DATA` to the modified PYTHIA `xmldoc` directory.
+[JAM2 source and dependency instructions](https://github.com/ynara305/jam2.0)
+
+Enable one in-memory backend per run. Selecting `afterburner_type=3`
+uses `chosen_particles_JAM.dat` and `pdg-JAM.dat` and sets
+`regulateEOS=0` because JAM HRG tables are unavailable. In-memory JAM
+checks the selected IDs against its particle registry. It accepts
+`MC_sampling=1` through `4` and the optional mode `5`.
+The binary and gzip files contain the final particle momenta and last
+interaction points, or the original emission points for free-streaming
+hadrons. Set both file formats to `0` to retain the transported events in
+memory. `jam_duration`, `jam_max_step`, and `jam_seed`
+are defined in `iSS_parameters.dat`. JAM2 caches its cross-section tables
+in the working directory by default. Set `ISS_JAM_TABULATIONS` to reuse
+them across working directories.
+[Integration details](doc/jam_in_memory_transport.md)
+
 ## Microcanonical Cooper–Frye sampling
 
 Build the optional interface and run iSS with `MC_sampling=5`.
@@ -168,7 +198,8 @@ and RNG utilities. For a local build, set `ISS_MICROCANONICAL_SOURCE_DIR`
 to an updated sampler checkout with the bundled utilities. The SMASH
 cascade and PYTHIA are required only when `ISS_ENABLE_SMASH` is enabled.
 Enable `ISS_ENABLE_URQMD` or `ISS_ENABLE_SMASH` alongside mode 5 to use the
-respective in-memory transport settings above.
+respective in-memory transport settings above. `ISS_ENABLE_JAM` can also
+be combined with the microcanonical sampler.
 
 Mode 5 uses iSS's loaded freeze-out surface and the chosen species for
 `afterburner_type`. For boost-invariant input, it integrates over

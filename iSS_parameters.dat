@@ -10,12 +10,13 @@ music_binary_surface_columns = 0  # 0: automatic size check
 afterburner_type = 1     # 0: PDG_Decay
                          # 1: UrQMD
                          # 2: SMASH
+                         # 3: JAM
 
 turn_on_bulk = 0         # read in bulk viscous pressure
 turn_on_rhob = 0         # read in net baryon chemical potential
 turn_on_diff = 0         # read in baryon diffusion current
 
-regulateEOS = 1          # flag to regulate T and mu with pure HRG EOS
+regulateEOS = 1          # regulate T and mu with pure HRG EOS (forced to 0 for JAM)
 include_deltaf_shear = 1      # include delta f contribution from shear
 include_deltaf_bulk = 1       # include delta f contribution from bulk
 include_deltaf_diffusion = 0  # include delta f contribution from diffusion
@@ -42,6 +43,10 @@ urqmd_seed = -1              # inherit the resolved iSS seed, or set a positive 
 run_smash_in_memory = 0      # pass events to linked SMASH (ISS_ENABLE_SMASH build, afterburner_type = 2)
 smash_end_time = 8000        # absolute cascade end time in the sampling frame, in fm/c
 smash_seed = -1              # inherit the resolved iSS seed, or set a positive override
+run_jam_in_memory = 0        # pass events to linked JAM2 (ISS_ENABLE_JAM build, afterburner_type = 3)
+jam_duration = 8000          # JAM cascade end time in fm/c, starting at t = 0
+jam_max_step = 8000          # maximum JAM cascade step in fm/c
+jam_seed = -1                # inherit the iSS seed (-1), or use 1 through 900000000
 use_OSCAR_format = 0         # output results in OSCAR format
 use_OSCAR2013 = 0            # output results in OSCAR 2013 format (need use_OSCAR_format == 1)
 use_gzip_format = 0          # output results in gzip format (only works with

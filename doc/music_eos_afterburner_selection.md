@@ -3,7 +3,8 @@
 MUSIC EOS 9 uses an UrQMD hadron resonance gas (HRG). EOS 91 uses a SMASH
 HRG. When the selected afterburner differs from the MUSIC EOS, iSS warns,
 keeps `afterburner_type`, and sets `regulateEOS = 1` for the run.
-This also applies when the selected setting is PDG decay. When the
+This also applies when the selected setting is PDG decay. JAM always
+uses `regulateEOS = 0` because JAM HRG tables are unavailable. When the
 afterburner matches the MUSIC EOS, iSS honors the supplied regulation
 setting. The warning names the EOS and the selected afterburner ID.
 

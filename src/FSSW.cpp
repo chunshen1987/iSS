@@ -135,7 +135,8 @@ FSSW::FSSW(
     flag_store_samples_in_memory = 1;
     Hadron_list = new vector<vector<iSS_Hadron> *>;
 
-    if (paraRdr->getVal("perform_decays") == 1) {
+    if (paraRdr->getVal("perform_decays") == 1
+        && paraRdr->getVal("run_jam_in_memory", 0) == 0) {
         flag_perform_decays_ = true;
         decayer_ptr_ = std::unique_ptr<particle_decay>(
             new particle_decay(ran_gen_ptr, afterburner_type_, table_path_));

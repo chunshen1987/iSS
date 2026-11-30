@@ -52,6 +52,8 @@ int particle_decay::read_resonances_list() {
         reso_filename = table_path_ + "/pdg-SMASH.dat";
     } else if (afterburner_type_ == AfterburnerType::UrQMD) {
         reso_filename = table_path_ + "/pdg-urqmd_v3.3+.dat";
+    } else if (afterburner_type_ == AfterburnerType::JAM) {
+        reso_filename = table_path_ + "/pdg-JAM.dat";
     } else {
         reso_filename = table_path_ + "/pdg-s95pv1.dat";
     }

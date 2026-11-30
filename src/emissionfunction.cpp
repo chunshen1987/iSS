@@ -88,8 +88,9 @@ EmissionFunctionArray::EmissionFunctionArray(
     }
 
     const bool run_smash = paraRdr->getVal("run_smash_in_memory", 0) != 0;
+    const bool run_jam = paraRdr->getVal("run_jam_in_memory", 0) != 0;
     run_transport_in_memory_ =
-        run_smash || paraRdr->getVal("run_urqmd_in_memory", 0) != 0;
+        run_smash || run_jam || paraRdr->getVal("run_urqmd_in_memory", 0) != 0;
     use_urqmd_format_ = !run_transport_in_memory_
                         && paraRdr->getVal("use_UrQMD_format", 0) != 0;
     USE_OSCAR_FORMAT =
@@ -128,7 +129,8 @@ EmissionFunctionArray::EmissionFunctionArray(
         Hadron_list = new vector<vector<iSS_Hadron> *>;
     }
 
-    flag_perform_decays = run_smash ? 0 : paraRdr->getVal("perform_decays");
+    flag_perform_decays =
+        (run_smash || run_jam) ? 0 : paraRdr->getVal("perform_decays");
     if (flag_perform_decays == 1) {
         decayer_ptr =
             new particle_decay(ran_gen_ptr, afterburner_type_, table_path_);

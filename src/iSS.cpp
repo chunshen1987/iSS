@@ -12,6 +12,7 @@
 #include "Table.h"
 #include "arsenal.h"
 #include "data_struct.h"
+#include "jam_transport.h"
 #include "microcanonical_sampler.h"
 #include "sample_output.h"
 #include "smash_transport.h"
@@ -113,7 +114,8 @@ int iSS::shell() {
 #endif
     const bool run_urqmd = paraRdr_ptr->getVal("run_urqmd_in_memory", 0) != 0;
     const bool run_smash = paraRdr_ptr->getVal("run_smash_in_memory", 0) != 0;
-    if (run_urqmd && run_smash) {
+    const bool run_jam = paraRdr_ptr->getVal("run_jam_in_memory", 0) != 0;
+    if (run_urqmd + run_smash + run_jam > 1) {
         messager.error("Choose at most one in-memory transport backend");
         return 1;
     }
@@ -127,7 +129,11 @@ int iSS::shell() {
             "In-memory SMASH requires a build with ISS_ENABLE_SMASH=ON");
         return 1;
     }
-    if ((run_urqmd || run_smash) && sampling_mode == 0) {
+    if (run_jam && !JamTransport::available()) {
+        messager.error("In-memory JAM requires a build with ISS_ENABLE_JAM=ON");
+        return 1;
+    }
+    if ((run_urqmd || run_smash || run_jam) && sampling_mode == 0) {
         messager.error(
             "In-memory transport requires MC_sampling = 1 through 5");
         return 1;
@@ -256,10 +262,12 @@ std::string iSS::chosen_particle_table() const {
         return particle_table_path_ + "/chosen_particles_SMASH.dat";
     if (afterburner_type_ == AfterburnerType::UrQMD)
         return particle_table_path_ + "/chosen_particles_urqmd_v3.3+.dat";
+    if (afterburner_type_ == AfterburnerType::JAM)
+        return particle_table_path_ + "/chosen_particles_JAM.dat";
     return particle_table_path_ + "/chosen_particles_s95p-v1.dat";
 }
 
-void iSS::sample_microcanonical(const SampleEventSink &consume) {
+void iSS::sample_microcanonical(Table &chosen, const SampleEventSink &consume) {
 #ifdef ISS_WITH_MICROCANONICAL
     if (flag_PCE_) {
         throw std::invalid_argument(
@@ -281,12 +289,12 @@ void iSS::sample_microcanonical(const SampleEventSink &consume) {
             "MC_sampling = 5 uses equilibrium Boltzmann sampling without "
             "viscous corrections");
     }
-    Table chosen(chosen_particle_table());
     sample_microcanonical_events(
         FOsurf_array_, particle_, chosen, *paraRdr_ptr,
         static_cast<int>(ran_gen_ptr_->seed_for_call(ran_gen_ptr_->get_seed())),
         consume);
 #else
+    (void)chosen;
     (void)consume;
     throw std::invalid_argument(
         "MC_sampling = 5 requires ISS_ENABLE_MICROCANONICAL=ON");
@@ -299,17 +307,21 @@ int iSS::generate_samples() {
     const double sampling_mode = paraRdr_ptr->getVal("MC_sampling");
     const bool run_urqmd = paraRdr_ptr->getVal("run_urqmd_in_memory", 0) != 0;
     const bool run_smash = paraRdr_ptr->getVal("run_smash_in_memory", 0) != 0;
-    if (run_urqmd && run_smash) {
+    const bool run_jam = paraRdr_ptr->getVal("run_jam_in_memory", 0) != 0;
+    if (run_urqmd + run_smash + run_jam > 1) {
         messager.error("Choose at most one in-memory transport backend");
         return 1;
     }
     // Repeated calls must not reuse the seeds of the previous batch.
     ran_gen_ptr_->begin_sampling_call();
-    const char *transport_name = run_smash ? "SMASH" : "UrQMD";
+    const char *transport_name =
+        run_jam ? "JAM" : (run_smash ? "SMASH" : "UrQMD");
     std::unique_ptr<UrqmdTransport> urqmd;
     std::unique_ptr<SmashTransport> smash;
-    if (run_urqmd || run_smash) {
-        const char *seed_key = run_smash ? "smash_seed" : "urqmd_seed";
+    std::unique_ptr<JamTransport> jam;
+    if (run_urqmd || run_smash || run_jam) {
+        const char *seed_key =
+            run_jam ? "jam_seed" : (run_smash ? "smash_seed" : "urqmd_seed");
         const double seed_override = paraRdr_ptr->getVal(seed_key, -1);
         const double seed =
             seed_override == -1 ? ran_gen_ptr_->get_seed() : seed_override;
@@ -320,10 +332,13 @@ int iSS::generate_samples() {
                     "In-memory transport requires MC_sampling = 1 through 5");
             }
             const auto required_type =
-                run_smash ? AfterburnerType::SMASH : AfterburnerType::UrQMD;
+                run_jam ? AfterburnerType::JAM
+                        : (run_smash ? AfterburnerType::SMASH
+                                     : AfterburnerType::UrQMD);
             if (afterburner_type_ != required_type) {
                 throw std::invalid_argument(
-                    run_smash
+                    run_jam ? "In-memory JAM requires afterburner_type = 3"
+                    : run_smash
                         ? "In-memory SMASH requires afterburner_type = 2"
                         : "In-memory UrQMD requires afterburner_type = 1");
             }
@@ -334,9 +349,19 @@ int iSS::generate_samples() {
                     + " requires a positive integer seed from randomSeed or "
                     + seed_key);
             }
-            const int transport_seed = static_cast<int>(
+            int transport_seed = static_cast<int>(
                 ran_gen_ptr_->seed_for_call(static_cast<long>(seed)));
-            if (run_smash) {
+            if (run_jam) {
+                if (seed_override != -1 && seed > JamTransport::max_seed) {
+                    throw std::invalid_argument(
+                        "jam_seed must be in the range 1 to 900000000");
+                }
+                transport_seed =
+                    1 + (transport_seed - 1) % JamTransport::max_seed;
+                jam.reset(new JamTransport(
+                    paraRdr_ptr->getVal("jam_duration", 8000.),
+                    paraRdr_ptr->getVal("jam_max_step", 8000.), transport_seed));
+            } else if (run_smash) {
                 smash.reset(new SmashTransport(
                     paraRdr_ptr->getVal("smash_end_time", 8000.),
                     transport_seed));
@@ -356,17 +381,32 @@ int iSS::generate_samples() {
         }
     }
 
-    Table chosen_particles;
+    Table chosen_particles(chosen_particle_table());
+    Table jam_particles;
+    Table *chosen = &chosen_particles;
+    if (jam) {
+        long count = 0;
+        for (long row = 1; row <= chosen_particles.getNumberOfRows(); ++row) {
+            const int pid = static_cast<int>(chosen_particles.get(1, row));
+            if (jam->supports_particle(pid)) jam_particles.set(1, ++count, pid);
+        }
+        if (count == 0) {
+            messager.error("The chosen particle list contains no JAM species");
+            return 1;
+        }
+        messager << "JAM supports " << count << " of "
+                 << chosen_particles.getNumberOfRows() << " selected species.";
+        messager.flush("info");
+        chosen = &jam_particles;
+    }
     messager.info("Start computation and generating samples ...");
     const bool fast_sampler = sampling_mode == 4;
     const bool microcanonical = sampling_mode == 5;
-    if (!microcanonical)
-        chosen_particles.loadTableFromFile(chosen_particle_table());
     Table pT_tab, phi_tab, eta_tab;
     if (fast_sampler) {
         spectra_sampler_.reset(new FSSW(
-            ran_gen_ptr_, &chosen_particles, particle_, FOsurf_LRF_array_,
-            flag_PCE_, paraRdr_ptr, path_, table_path_, afterburner_type_));
+            ran_gen_ptr_, chosen, particle_, FOsurf_LRF_array_, flag_PCE_,
+            paraRdr_ptr, path_, table_path_, afterburner_type_));
     } else if (!microcanonical) {
         pT_tab.loadTableFromFile(
             table_path_ + "/bin_tables/pT_gauss_table.dat");
@@ -375,17 +415,18 @@ int iSS::generate_samples() {
         eta_tab.loadTableFromFile(
             table_path_ + "/bin_tables/eta_uni_table.dat");
         efa_.reset(new EmissionFunctionArray(
-            ran_gen_ptr_, &chosen_particles, &pT_tab, &phi_tab, &eta_tab,
-            particle_, FOsurf_array_, flag_PCE_, paraRdr_ptr, path_,
-            table_path_, afterburner_type_));
+            ran_gen_ptr_, chosen, &pT_tab, &phi_tab, &eta_tab, particle_,
+            FOsurf_array_, flag_PCE_, paraRdr_ptr, path_, table_path_,
+            afterburner_type_));
     }
 
-    if (urqmd || smash) {
+    if (urqmd || smash || jam) {
         try {
             long long collisions = 0;
             const auto evolve =
                 [&](const std::vector<iSS_Hadron> &event,
                     std::vector<Vec4> *last_interaction_points) {
+                    if (jam) return jam->evolve(event, last_interaction_points);
                     if (smash)
                         return smash->evolve(event, last_interaction_points);
                     auto result = urqmd->evolve(event, last_interaction_points);
@@ -393,7 +434,7 @@ int iSS::generate_samples() {
                     return std::move(result.particles);
                 };
             stream_transport_events(
-                transport_name, evolve, urqmd ? &collisions : nullptr);
+                transport_name, evolve, urqmd ? &collisions : nullptr, *chosen);
         } catch (const std::exception &error) {
             messager.error(error.what());
             return 1;
@@ -411,7 +452,7 @@ int iSS::generate_samples() {
                     "UrQMD file output");
             }
             sample_microcanonical(
-                [&](std::vector<iSS_Hadron> &event, int, int) {
+                *chosen, [&](std::vector<iSS_Hadron> &event, int, int) {
                     microcanonical_events_.push_back(std::move(event));
                 });
             std::vector<std::vector<iSS_Hadron> *> events;
@@ -439,7 +480,7 @@ void iSS::stream_transport_events(
     const char *name,
     const std::function<std::vector<iSS_Hadron>(
         const std::vector<iSS_Hadron> &, std::vector<Vec4> *)> &evolve,
-    const long long *collision_attempts) {
+    const long long *collision_attempts, Table &chosen) {
     messager << "Running " << name << " transport in memory ...";
     messager.flush("info");
     std::unique_ptr<iSS_data::GzipSampleWriter> gzip;
@@ -480,7 +521,7 @@ void iSS::stream_transport_events(
     const double sampling_mode = paraRdr_ptr->getVal("MC_sampling");
     if (sampling_mode == 5) {
         sample_microcanonical(
-            [&](std::vector<iSS_Hadron> &event, int iev, int count) {
+            chosen, [&](std::vector<iSS_Hadron> &event, int iev, int count) {
                 consume(event, iev, count);
                 if ((gzip || binary) && iev == count - 1)
                     microcanonical_events_.push_back(std::move(event));

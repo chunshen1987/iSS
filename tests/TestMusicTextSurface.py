@@ -103,6 +103,21 @@ with TemporaryDirectory() as workdir:
         assert regulation_message in result.stdout
         assert "Keeping afterburner_type" not in result.stdout
 
+    for eos in (9, 14, 20, 91):
+        cell = CHARGED_CELL if eos == 20 else CELL
+        charges = [5000., 2000., -1000.] if eos == 20 else [5000., 0., 0.]
+        for regulate in (0, 1):
+            result = run_surface(directory, 1, [cell], eos=eos,
+                                 afterburner=3, regulate=regulate)
+            check_charges(result, charges)
+            assert particle_count(result.stdout) == 333
+            assert regulation_message not in result.stdout
+            assert "enabling regulateEOS = 1" not in result.stdout
+            assert ("Keeping afterburner_type = 3." in result.stdout) == (
+                eos in (9, 91)
+            )
+            assert ("Using regulateEOS = 0." in result.stdout) == bool(regulate)
+
     # The final interval of the zero-chemical-potential SMASH HRG table.
     highest_cell = CELL.copy()
     highest_cell[12] = str(1.9995 / 0.197327053)

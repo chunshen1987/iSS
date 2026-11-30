@@ -25,6 +25,10 @@ set (SOURCES
     Spectators.cpp
 )
 
+if (NOT ISS_ENABLE_JAM)
+    list(APPEND SOURCES jam_transport.cpp)
+endif ()
+
 function(enable_smash target)
     target_compile_definitions(${target} PRIVATE ISS_WITH_SMASH)
     target_compile_features(${target} PRIVATE cxx_std_17)
@@ -76,6 +80,13 @@ if (ISS_ENABLE_MICROCANONICAL)
     endif ()
 endif ()
 
+if (ISS_ENABLE_JAM)
+    target_link_libraries(${lib_name} iss_jam)
+    if (NOT link_with_lib)
+        target_link_libraries(${exe_name} iss_jam)
+    endif ()
+endif ()
+
 if (APPLE)
     set_target_properties (${exe_name} PROPERTIES COMPILE_FLAGS "-DAPPLE")
 endif (APPLE)
@@ -93,7 +104,7 @@ if (unittest)
             ARCHIVE DESTINATION lib/static)
 endif (unittest)
 
-if (ISS_ENABLE_SMASH OR ISS_ENABLE_URQMD OR ISS_ENABLE_MICROCANONICAL)
+if (ISS_ENABLE_SMASH OR ISS_ENABLE_URQMD OR ISS_ENABLE_MICROCANONICAL OR ISS_ENABLE_JAM)
     find_program(ISS_PYTHON_EXECUTABLE python3)
 endif ()
 
@@ -104,11 +115,30 @@ if (ISS_ENABLE_MICROCANONICAL AND ISS_PYTHON_EXECUTABLE)
                      $<TARGET_FILE:${exe_name}> "${ISS_ENABLE_URQMD}" "${ISS_ENABLE_SMASH}")
 endif ()
 
-if (ISS_ENABLE_SMASH OR ISS_ENABLE_URQMD)
+if (ISS_ENABLE_SMASH OR ISS_ENABLE_URQMD OR ISS_ENABLE_JAM)
     add_executable(test_transport_sample_batch ../tests/TestTransportSampleBatch.cpp)
     target_include_directories(test_transport_sample_batch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(test_transport_sample_batch ${lib_name})
     add_test(NAME transport_sample_batch COMMAND test_transport_sample_batch)
+endif ()
+
+if (ISS_ENABLE_JAM)
+    add_executable(test_jam_transport ../tests/TestJAMTransport.cpp)
+    target_include_directories(test_jam_transport PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_jam_transport ${lib_name})
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/jam-test")
+    add_test(NAME jam_transport COMMAND test_jam_transport
+             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/jam-test")
+    set_tests_properties(jam_transport PROPERTIES
+        ENVIRONMENT "ISS_JAM_TABULATIONS=${CMAKE_CURRENT_BINARY_DIR}/jam-test")
+    if (ISS_PYTHON_EXECUTABLE)
+        add_test(NAME jam_in_memory_cli
+                 COMMAND "${ISS_PYTHON_EXECUTABLE}"
+                         "${PROJECT_SOURCE_DIR}/tests/TestJAMTransport.py"
+                         $<TARGET_FILE:${exe_name}> "${ISS_ENABLE_MICROCANONICAL}")
+        set_tests_properties(jam_in_memory_cli PROPERTIES DEPENDS jam_transport
+            ENVIRONMENT "ISS_JAM_TABULATIONS=${CMAKE_CURRENT_BINARY_DIR}/jam-test")
+    endif ()
 endif ()
 
 if (ISS_ENABLE_SMASH AND ISS_PYTHON_EXECUTABLE)

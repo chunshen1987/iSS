@@ -47,14 +47,14 @@ class iSS {
     pretty_ostream messager;
 
     bool has_samples_for_checks();
-    void sample_microcanonical(const SampleEventSink &consume);
+    void sample_microcanonical(Table &chosen, const SampleEventSink &consume);
     std::string chosen_particle_table() const;
     void stream_transport_events(
         const char *name,
         const std::function<std::vector<iSS_Hadron>(
             const std::vector<iSS_Hadron> &, std::vector<iSS_data::Vec4> *)>
             &evolve,
-        const long long *collision_attempts);
+        const long long *collision_attempts, Table &chosen);
     struct SampleChecks;
     void write_sample_reconstruction(const SampleChecks &checks);
 
