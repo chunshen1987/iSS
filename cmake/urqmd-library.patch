@@ -8,7 +8,7 @@
  c
  c      Authors : The UrQMD collaboration
  c                S.A. Bass, M. Belkacem, M. Bleicher, M. Brandstetter,
-@@ -28,85 +28,20 @@
+@@ -28,86 +28,21 @@
        include 'comres.f'
        include 'options.f'
        include 'colltab.f'
@@ -27,6 +27,7 @@
        real*8 Ekinbar, Ekinmes, ESky2, ESky3, EYuk, ECb, EPau
        common /energies/ Ekinbar, Ekinmes, ESky2, ESky3, EYuk, ECb, EPau
        integer cti1sav,cti2sav
+       real*8 motion(0:3,nmax)
 
 -c
 -c     numerical/technical initialisation
@@ -101,7 +102,7 @@
  c reset time step counter
        steps = 0
 
-@@ -176,7 +111,7 @@
+@@ -178,7 +113,7 @@
 
  c increment "dirty" collision counter
              if(cti2(k).gt.0)then !scatter
@@ -110,7 +111,7 @@
              endif
  c     perform scattering/decay
              cti1sav = cti1(k)
-@@ -265,15 +200,6 @@
+@@ -269,15 +204,6 @@
 
           end if ! (eos.ne.0)
 
@@ -126,7 +127,7 @@
   20   continue ! time step loop
 
 
-@@ -281,7 +207,7 @@
+@@ -285,7 +211,7 @@
          acttime=time
  c optional decay of all unstable particles before final output
  c DANGER: pauli-blocked decays are not performed !!!
@@ -135,7 +136,7 @@
  c no do-loop is used because npart changes in loop-structure
              i=0
              nct=0
-@@ -312,42 +238,6 @@
+@@ -316,42 +242,6 @@
              endif
  c     check next particle
              if(i.lt.npart) goto 40

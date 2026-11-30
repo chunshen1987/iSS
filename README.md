@@ -49,8 +49,8 @@ Build the optional UrQMD 3.4 interface with GNU Fortran and `patch`.
 CMake looks for local sources in `urqmd_code/urqmd/src` by default.
 Set `ISS_URQMD_SOURCE_DIR` to the updated checkout's `urqmd/src` directory
 to build from local sources. Otherwise CMake fetches the pinned GitHub
-revision into `build/_deps/urqmd_afterburner-68bbc9f` and reuses it on later
-runs. [UrQMD source revision](https://github.com/chunshen1987/urqmd_afterburner/commit/68bbc9fef0dd659d237728d38b72a23d0e9a4671)
+revision into `build/_deps/urqmd_afterburner-a70cf21` and reuses it on later
+runs. [UrQMD source revision](https://github.com/chunshen1987/urqmd_afterburner/commit/a70cf217576c9f59f19bbc93502eb3499e036b44)
 
 ```sh
 cmake -S . -B build -DISS_ENABLE_URQMD=ON -DCMAKE_BUILD_TYPE=Release

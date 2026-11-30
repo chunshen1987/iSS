@@ -11,7 +11,7 @@ if(NOT ISS_PATCH_EXECUTABLE)
     message(FATAL_ERROR "The optional UrQMD build requires the patch command")
 endif()
 
-set(urqmd_revision 68bbc9fef0dd659d237728d38b72a23d0e9a4671)
+set(urqmd_revision a70cf217576c9f59f19bbc93502eb3499e036b44)
 if(NOT EXISTS "${ISS_URQMD_SOURCE_DIR}/urqmd.f")
     string(SUBSTRING "${urqmd_revision}" 0 7 urqmd_revision_short)
     set(urqmd_checkout "${CMAKE_CURRENT_BINARY_DIR}/_deps/urqmd_afterburner-${urqmd_revision_short}")
