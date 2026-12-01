@@ -37,7 +37,7 @@ void sample_transport_batches(
     int count, std::vector<std::vector<iSS_Hadron>*>& scratch,
     RandomUtil::Random& source, const gsl_rng_type* rng_type,
     const SampleEventSink& consume, pretty_ostream& log, const Sample& sample) {
-    constexpr std::size_t target_particles = 50000;
+    constexpr std::size_t target_particles = 100000;
     constexpr std::size_t max_pending_events = 10000;
     constexpr int max_sampling_events = 256;
     const auto clear_scratch = [&] {
