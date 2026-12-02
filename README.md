@@ -107,7 +107,8 @@ the Eigen3 and GSL development packages. CMake first looks for a usable
 SMASH 3.4.2 Core installation and its PYTHIA 8.316 dependency. If that
 installation is unavailable, configure runs a script that downloads and
 builds SMASH and, when needed, PYTHIA. The fallback uses Git, curl, and
-GNU Make. [SMASH 3.4.2 installation guide](https://github.com/smash-transport/smash/blob/SMASH-3.4.2/INSTALL.md)
+GNU Make. The fallback builds SMASH without `-march=native`, so the library
+runs on CPUs other than the build machine's. [SMASH 3.4.2 installation guide](https://github.com/smash-transport/smash/blob/SMASH-3.4.2/INSTALL.md)
 
 ```sh
 cmake -S . -B build-smash -DISS_ENABLE_SMASH=ON

@@ -100,6 +100,9 @@ execute_process(
         "-DPythia_CONFIG_EXECUTABLE=${Pythia_CONFIG_EXECUTABLE}" "-DPythia_LIBRARY=${Pythia_LIBRARY}"
         "-DPythia_INCLUDE_DIR=${Pythia_INCLUDE_DIR}" "-DPythia_XMLDOC_DIR=${Pythia_XMLDOC_DIR}"
         -DTRY_USE_ROOT=OFF -DTRY_USE_HEPMC=OFF -DTRY_USE_RIVET=OFF
+        # SMASH defaults to -march=native. A library tuned for the build CPU
+        # stops with an illegal instruction on older grid nodes.
+        "-DSMASH_ARCH_FLAG="
     COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND "${CMAKE_COMMAND}" --build "${smash_build}" --parallel "${ISS_SMASH_BUILD_JOBS}"
     OUTPUT_FILE "${deps}/smash-build.log" ERROR_FILE "${deps}/smash-build.log"
