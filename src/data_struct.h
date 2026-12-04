@@ -13,6 +13,12 @@ typedef std::array<double, 4> VecD4;
 typedef std::array<double, 10> ViscousVec;
 
 const int NUMBER_OF_LINES_TO_WRITE = 100000;
+
+// Terms of the quantum-statistics (Bose/Fermi) series for the particle
+// yields, as in HadronResonanceGas, which makes the HRG EoS tables
+// (kHRGSeriesTerms). The series stops early once its terms are negligible,
+// and keeps one term for a fermion with |mu| > m, where it diverges.
+const int QUANTUM_SERIES_TERMS = 20;
 const int AMOUNT_OF_OUTPUT = 0;
 }  // namespace iSS_data
 

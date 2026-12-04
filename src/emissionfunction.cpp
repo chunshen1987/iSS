@@ -3153,49 +3153,49 @@ void EmissionFunctionArray::calculate_dN_analytic(
     const double mass = particle->mass;
     const double beta = 1. / Temperature;
 
-    double lambda = exp(beta * mu);  // fugacity factor
-
-    int truncate_order;
-    if (mass < 0.7) {
-        truncate_order = 10.;
-    } else {
-        truncate_order = 1.;
-    }
+    // Each term is theta_n lambda^n K(n m/T) = weight_n K(x) e^x, with
+    // weight_n = (-sign)^(n-1) e^{n (mu - m)/T} and the Bessel functions
+    // scaled by e^x: lambda^n alone overflows at low T and large mu.
+    // sign = 0 (no quantum statistics) keeps the Boltzmann term.
+    const int truncate_order =
+        (sign == 0 || (sign == 1 && std::abs(mu) > mass))
+            ? 1
+            : iSS_data::QUANTUM_SERIES_TERMS;
+    const double ratio = exp(beta * (mu - mass));  // e^{(mu - m)/T}
+    double weight = ratio;
+    double theta = 1.;
     // compute the sum in the series
     for (int n = 1; n <= truncate_order; n++) {
         double arg = n * mass * beta;  // argument inside bessel functions
+        const double term = theta * weight;
+        double K_2 = get_special_function_K2_scaled(arg);
 
-        double theta = pow(-sign, n - 1);
-        double fugacity = pow(lambda, n);
-        double K_2 = get_special_function_K2(arg);
-
-        N_eq += theta / n * fugacity * K_2;
+        N_eq += term / n * K_2;
         if (std::isnan(N_eq)) {
             cout << "N_eq is nan"
                  << ", theta = " << theta << ", n = " << n
-                 << ", exp(mu/T) = " << lambda << ", exp(n*mu/T) = " << fugacity
-                 << ", n*m/T = " << arg << ", K_2 = " << K_2 << endl;
+                 << ", exp(n*(mu-m)/T) = " << weight
+                 << ", n*m/T = " << arg << ", K_2 e^x = " << K_2 << endl;
             exit(1);
         }
 
         if (INCLUDE_BULK_DELTAF == 1 && bulk_deltaf_kind == 1) {
-            double K_1 = get_special_function_K1(arg);
-            deltaN_bulk_term1 +=
-                theta * fugacity * (mass * beta * K_1 + 3. / n * K_2);
-            deltaN_bulk_term2 += theta * fugacity * K_1;
+            double K_1 = get_special_function_K1_scaled(arg);
+            deltaN_bulk_term1 += term * (mass * beta * K_1 + 3. / n * K_2);
+            deltaN_bulk_term2 += term * K_1;
         }
 
         if (INCLUDE_DIFFUSION_DELTAF == 1) {
-            deltaN_qmu_term1 += theta / n * fugacity * K_2;
+            deltaN_qmu_term1 += term / n * K_2;
 
             std::vector<double> sf_expint_En_ptr(
                 sf_expint_truncate_order - 1, 0.);
-            get_special_function_En(arg, sf_expint_En_ptr);
+            get_special_function_En_scaled(arg, sf_expint_En_ptr);
 
+            // I_1_n e^{arg}
             double mbeta = mass * beta;
             double I_1_n = 0.0;
-            double I_1_1 =
-                exp(-arg) / arg * (2. / (arg * arg) + 2. / arg - 1. / 2.);
+            double I_1_1 = 1. / arg * (2. / (arg * arg) + 2. / arg - 1. / 2.);
             double I_1_2 = 3. / 8. * sf_expint_En_ptr[0];
             I_1_n = I_1_1 + I_1_2;
 
@@ -3213,8 +3213,12 @@ void EmissionFunctionArray::calculate_dN_analytic(
                 I_1_n += I_1_k;
             }
             I_1_n = -(mbeta * mbeta * mbeta) * I_1_n;
-            deltaN_qmu_term2 += n * theta * fugacity * I_1_n;
+            deltaN_qmu_term2 += n * term * I_1_n;
         }
+        // the next term is at most ratio times this one
+        weight *= ratio;
+        theta *= -sign;
+        if (weight < 1e-16 * ratio) break;
     }
 
     // equilibrium contribution
@@ -3975,6 +3979,34 @@ void EmissionFunctionArray::get_special_function_En(
                  + fraction * sf_expint_En[idx + 1][i]);
         }
     }
+}
+
+double EmissionFunctionArray::get_special_function_K2_scaled(double arg) {
+    if (arg < sf_x_min || arg > sf_x_max - sf_dx) {
+        return (gsl_sf_bessel_Kn_scaled(2, arg));
+    }
+    return (get_special_function_K2(arg) * exp(arg));
+}
+
+double EmissionFunctionArray::get_special_function_K1_scaled(double arg) {
+    if (arg < sf_x_min || arg > sf_x_max - sf_dx) {
+        return (gsl_sf_bessel_K1_scaled(arg));
+    }
+    return (get_special_function_K1(arg) * exp(arg));
+}
+
+void EmissionFunctionArray::get_special_function_En_scaled(
+    double arg, std::vector<double> &results) {
+    if (arg < sf_x_min || arg > sf_x_max - sf_dx) {
+        results[0] = gsl_sf_expint_E2_scaled(arg);
+        for (int i = 1; i < sf_expint_truncate_order - 1; i++) {
+            results[i] = gsl_sf_expint_En_scaled(2 * i + 2, arg);
+        }
+        return;
+    }
+    get_special_function_En(arg, results);
+    const double scale = exp(arg);
+    for (int i = 0; i < sf_expint_truncate_order - 1; i++) results[i] *= scale;
 }
 
 double EmissionFunctionArray::get_special_function_lambertW(double arg) {

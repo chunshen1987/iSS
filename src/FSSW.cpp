@@ -908,59 +908,54 @@ void FSSW::calculate_dN_analytic(
     const int max_bessel_order = bulk_moment ? 3 : 2;
     const double mbeta = mass * beta;
     std::array<double, sf_expint_truncate_order - 1> expint;
-    double lambda = exp(beta * mu);  // fugacity factor
-
-    int truncate_order;
-    if (mass < 0.7 && Temperature > 0.05) {
-        truncate_order = 10.;
-    } else {
-        truncate_order = 1.;
-    }
-    // Advance lambda^n and (-sign)^(n-1) together with the series.
-    double fugacity = lambda;
+    // Each term is theta_n lambda^n K(n m/T) = weight_n K(x) e^x, with
+    // weight_n = (-sign)^(n-1) e^{n (mu - m)/T} and the Bessel functions
+    // scaled by e^x: lambda^n alone overflows at low T and large mu.
+    // sign = 0 (no quantum statistics) keeps the Boltzmann term.
+    const int truncate_order =
+        (sign == 0 || (sign == 1 && std::abs(mu) > mass))
+            ? 1
+            : iSS_data::QUANTUM_SERIES_TERMS;
+    const double ratio = exp(beta * (mu - mass));  // e^{(mu - m)/T}
+    double weight = ratio;
     double theta = 1.;
-    // This runs once per cell and species, so it avoids divisions.
-    static const double inverse_n[] = {0.,      1.,      1. / 2., 1. / 3.,
-                                       1. / 4., 1. / 5., 1. / 6., 1. / 7.,
-                                       1. / 8., 1. / 9., 1. / 10.};
     // compute the sum in the series
     for (int n = 1; n <= truncate_order; n++) {
-        double arg = n * mass * beta;  // argument inside bessel functions
-        const double one_over_n = inverse_n[n];
+        const double arg = n * mbeta;  // argument inside bessel functions
+        const double one_over_n = 1. / n;
 
         std::array<double, 3> bessel;
-        interpolate_bessel(arg, min_bessel_order, max_bessel_order, bessel);
+        interpolate_bessel_scaled(
+            arg, min_bessel_order, max_bessel_order, bessel);
         const double K_2 = bessel[1];
+        const double term = theta * weight;
 
-        N_eq += theta * one_over_n * fugacity * K_2;
+        N_eq += term * one_over_n * K_2;
         if (std::isnan(N_eq)) {
             cout << "N_eq is nan"
                  << ", theta = " << theta << ", n = " << n
                  << ", T = " << Temperature << "GeV, mu = " << mu << " GeV"
-                 << ", exp(mu/T) = " << lambda << ", exp(n*mu/T) = " << fugacity
-                 << ", n*m/T = " << arg << ", K_2 = " << K_2 << endl;
+                 << ", exp(n*(mu-m)/T) = " << weight
+                 << ", n*m/T = " << arg << ", K_2 e^x = " << K_2 << endl;
             exit(1);
         }
 
         if (bulk_ce) {
             const double K_1 = bessel[0];
-            deltaN_bulk_term1 +=
-                theta * fugacity * (mbeta * K_1 + 3 * K_2 * one_over_n);
-            deltaN_bulk_term2 += theta * fugacity * K_1;
+            deltaN_bulk_term1 += term * (mbeta * K_1 + 3 * K_2 * one_over_n);
+            deltaN_bulk_term2 += term * K_1;
         } else if (bulk_moment) {
             const double K_1 = bessel[0];
             const double K_3 = bessel[2];
-            deltaN_bulk_term1 += theta * fugacity * K_2;
-            deltaN_bulk_term2 +=
-                theta * fugacity * (mbeta * K_1 + 3 * K_2 * one_over_n);
-            deltaN_bulk_term3 +=
-                theta * fugacity * (mbeta * K_2 + 3 * K_3 * one_over_n);
+            deltaN_bulk_term1 += term * K_2;
+            deltaN_bulk_term2 += term * (mbeta * K_1 + 3 * K_2 * one_over_n);
+            deltaN_bulk_term3 += term * (mbeta * K_2 + 3 * K_3 * one_over_n);
         }
 
         if (INCLUDE_DIFFUSION_DELTAF) {
-            deltaN_qmu_term1 += theta / n * fugacity * K_2;
+            deltaN_qmu_term1 += term * one_over_n * K_2;
 
-            fill_expint(arg, expint.data());
+            fill_expint_scaled(arg, expint.data());
             static const auto factors = [] {
                 std::array<double, sf_expint_truncate_order - 1> weights;
                 weights[0] = 3. / 8.;
@@ -976,19 +971,20 @@ void FSSW::calculate_dN_analytic(
                 }
                 return weights;
             }();
+            // I_1_n e^{arg}
             const double leading =
-                exp(-arg) / arg * (2. / (arg * arg) + 2. / arg - 1. / 2.);
+                1. / arg * (2. / (arg * arg) + 2. / arg - 1. / 2.);
             double I_1_n = leading + factors[0] * expint[0];
             for (int k = 3; k <= sf_expint_truncate_order; ++k) {
                 I_1_n += factors[k - 2] * expint[k - 2];
             }
             I_1_n = -(mbeta * mbeta * mbeta) * I_1_n;
-            deltaN_qmu_term2 += n * theta * fugacity * I_1_n;
+            deltaN_qmu_term2 += n * term * I_1_n;
         }
-        if (n < truncate_order) {
-            fugacity *= lambda;
-            theta *= -sign;
-        }
+        // the next term is at most ratio times this one
+        weight *= ratio;
+        theta *= -sign;
+        if (weight < 1e-16 * ratio) break;
     }
 
     // equilibrium contribution
@@ -1968,6 +1964,33 @@ void FSSW::interpolate_bessel(
     for (int i = first_order - 1; i < last_order; ++i) {
         results[i] = (1. - fraction) * lower[i] + fraction * upper[i];
     }
+}
+
+void FSSW::interpolate_bessel_scaled(
+    double arg, int first_order, int last_order,
+    std::array<double, 3> &results) {
+    if (arg < sf_x_min || arg > sf_x_max - sf_dx) {
+        results[1] = gsl_sf_bessel_Kn_scaled(2, arg);
+        if (first_order == 1) results[0] = gsl_sf_bessel_K1_scaled(arg);
+        if (last_order == 3) results[2] = gsl_sf_bessel_Kn_scaled(3, arg);
+        return;
+    }
+    interpolate_bessel(arg, first_order, last_order, results);
+    const double scale = exp(arg);
+    for (int i = first_order - 1; i < last_order; ++i) results[i] *= scale;
+}
+
+void FSSW::fill_expint_scaled(double arg, double *results) {
+    if (arg < sf_x_min || arg > sf_x_max - sf_dx) {
+        results[0] = gsl_sf_expint_E2_scaled(arg);
+        for (int i = 1; i < sf_expint_truncate_order - 1; i++) {
+            results[i] = gsl_sf_expint_En_scaled(2 * i + 2, arg);
+        }
+        return;
+    }
+    fill_expint(arg, results);
+    const double scale = exp(arg);
+    for (int i = 0; i < sf_expint_truncate_order - 1; i++) results[i] *= scale;
 }
 
 void FSSW::get_special_function_En(double arg, std::vector<double> &results) {

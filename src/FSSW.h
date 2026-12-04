@@ -30,6 +30,11 @@ class FSSW {
         double arg, int first_order, int last_order,
         std::array<double, 3> &results);
     void fill_expint(double arg, double *results);
+    // the same functions times exp(arg), which do not underflow
+    void interpolate_bessel_scaled(
+        double arg, int first_order, int last_order,
+        std::array<double, 3> &results);
+    void fill_expint_scaled(double arg, double *results);
 
     int hydro_mode;  // switch for (2+1)-d or (3+1)-d hypersurface
     int flag_PCE_;

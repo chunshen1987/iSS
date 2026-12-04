@@ -167,6 +167,11 @@ class EmissionFunctionArray {
     double get_special_function_K1(double arg);
     double get_special_function_K2(double arg);
     void get_special_function_En(double arg, std::vector<double> &results);
+    // K_1, K_2 and E_n times exp(arg), which do not underflow
+    double get_special_function_K1_scaled(double arg);
+    double get_special_function_K2_scaled(double arg);
+    void get_special_function_En_scaled(
+        double arg, std::vector<double> &results);
     double get_special_function_lambertW(double arg);
 
     void calculate_dNArrays(int);
