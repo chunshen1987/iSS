@@ -1218,40 +1218,6 @@ void read_FOdata::read_in_HRG_EOS() {
     cout << "done." << endl;
 }
 
-void read_FOdata::read_in_HRG_EOS_binary() {
-    cout << " -- Read in pure HRG EoS table...";
-    std::string eos_filename = table_path_ + "/EOS_tables/";
-    eos_filename += "NEOS3D_StrangNeutral-";
-
-    if (afterburner_type_ == AfterburnerType::SMASH) {
-        eos_filename += "SMASH.bin";
-    } else if (afterburner_type_ == AfterburnerType::UrQMD) {
-        eos_filename += "urqmd_v3.3+.bin";
-    } else if (afterburner_type_ == AfterburnerType::JAM) {
-        eos_filename += "JAM.bin";
-    } else {
-        eos_filename += "s95pv1.bin";
-    }
-
-    std::ifstream eosFile(eos_filename.c_str(), std::ios::binary);
-    if (!eosFile.good()) {
-        cout << "[Error] Can not found EOS file: " << eos_filename << endl;
-        exit(1);
-    }
-
-    while (!eosFile.eof()) {
-        std::vector<float> item(8, 0);  // {ed, nB, nQ, P, T, muB, muS, muQ}
-        for (int ii = 0; ii < 8; ii++) {
-            float temp = 0.;
-            eosFile.read(reinterpret_cast<char *>(&temp), sizeof(float));
-            item[ii] = temp;
-        }
-        HRGEOS_.push_back(item);
-    }
-    eosFile.close();
-    cout << "done." << endl;
-}
-
 int read_FOdata::read_resonances_list(std::vector<particle_info> &particle) {
     double eps = 1e-15;
     cout << " -- Read in particle resonance decay table...";

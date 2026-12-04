@@ -62,7 +62,6 @@ class read_FOdata {
     int get_number_of_lines_of_binary_surface_file(string filename);
     int get_flag_PCE() { return (flag_PCE_); }
     void read_in_HRG_EOS();
-    void read_in_HRG_EOS_binary();
     void read_in_freeze_out_data(
         std::vector<FO_surf> &surf_ptr, std::string surface_filename);
     void read_in_chemical_potentials(
