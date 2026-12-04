@@ -25,7 +25,7 @@ mkdir -p build && cd build && cmake .. && make -j8 && make install && cd ..
 
 - The defaults are `iSS_parameters.dat`, `results`, and `surface.dat`.
 - Any `key=value` argument overrides a parameter from the file (`ParameterReader::readFromArguments`).
-- **Run from the repo root.** Table paths are relative (`iSS_tables/...`, and the 4D EoS reads `EOS_tables/HRG4D/` and `deltaf_tables/urqmd/` under the table path).
+- **Run from the repo root.** Table paths are relative (`iSS_tables/...`).
 - `work_dir` must contain a `music_input` file. iSS reads hydro settings from it: `EOS_to_use`, `Include_Bulk_Visc_Yes_1_No_0`, `Include_Rhob_Yes_1_No_0`, `turn_on_baryon_diffusion`, `freeze_surface_in_binary`, `output_vorticity`.
 
 Tests are end-to-end sampling checks on a single fluid cell (the same ones CI runs in `.github/workflows/BuildTest.yml`). Run them from the repo root after `make install`:
@@ -45,7 +45,7 @@ The flow is `main.cpp` → `iSS::shell()` (`iSS.cpp`):
 
 1. **Surface input**: `read_FOdata` (`readindata.cpp`) reads the surface according to `hydro_mode` (VISH2+1, or MUSIC boost-invariant or 3+1D, text or binary) and the `music_input` flags.
    - It sets `iEOS_MUSIC` and takes the afterburner from `afterburner_type` (1 UrQMD, 2 SMASH, otherwise PDG decay), which also selects the particle table. The EoS does not override this choice: EOS 9 without UrQMD, or EOS 91 without SMASH, only prints a warning and turns on `regulateEOS` (see `doc/music_eos_afterburner_selection.md`).
-   - With `regulateEOS = 1`, it recomputes T and μ from an HRG EoS table, only for EoS 9, 91, 12, 14 and 20 (others are left as they are). `EOS_to_use = 20` uses the 4D (μB, μQ, μS) `EOS_4D` class instead of the 2D tables. Its tables are for UrQMD only, so another afterburner is an error.
+   - With `regulateEOS = 1`, it recomputes T and μ from an HRG EoS table, only for EoS 9, 91, 12, 14 and 20 (others are left as they are). `EOS_to_use = 20` uses the 4D (μB, μQ, μS) `EOS_4D` class instead of the 2D tables. It reads `EOS_tables/HRG4D-<list>.bin` for the afterburner's hadron list and its δf coefficients from `deltaf_tables/<folder>/HRG4D_{CE,22mom}_deltafCoeff.bin` (`urqmd`, `smash`, `jam`). PDG decays use the s95pv1 list for both (`HRG4D-s95pv1.bin`, `deltaf_tables/s95pv1/`).
    - `iSS` then transforms the cells to the local rest frame (`FO_surf_LRF`).
 2. **Sampling** (`MC_sampling`):
    - `4` → `FSSW` (`FSSW.cpp`): the fast, default sampler. It samples hadron counts per cell, then momenta in the LRF via `MomentumSamplerBase`, `BosonMomentumSampler` and `FermionMomentumSampler`, then boosts them back to the lab frame.
@@ -61,13 +61,22 @@ The flow is `main.cpp` → `iSS::shell()` (`iSS.cpp`):
 ## Data tables
 
 - `iSS_tables/` holds the particle lists (`pdg-*.dat`, `chosen_particles_*.dat`), the HRG EoS tables and the delta f coefficients.
-- The 4D EoS and its delta f coefficients are not in git. Download them with:
-  - `iSS_tables/EOS_tables/download_HRG4D.sh` (creates `HRG4D/`), run from `iSS_tables/EOS_tables/`;
-  - `iSS_tables/deltaf_tables/urqmd/download_NEoS4D_deltafCoeffs.sh`, run from that same `urqmd/` folder.
+- The HRG tables are made with `../HadronResonanceGas`, which writes the 2D, 4D and δf tables.
+  - The 4D tables (`HRG4D-*.bin` and `HRG4D_*_deltafCoeff.bin`) are not in git. They are git-ignored and downloaded separately.
+  - They use format version 3, all float32: a 16-value header `{3, m_N, Nx, number of blocks, origin, spacing and count for each axis}`, then one 3×3 charge map G per e node, then the blocks.
+  - The grid is uniform in ln e and in z = y·G(ln e), with y = m_N·(nB, nQ, nS)/e, e in [0.01, 1] GeV/fm³ and n in fm⁻³. G is linear in ln e between the nodes, and zB varies fastest.
+  - G maps the chemical-potential box |μB| ≤ 0.8, |μQ| ≤ 0.10, |μS| ≤ 0.30 GeV onto about [−1, 1]³ at each e, so cells with finite nQ and nB ≈ 0 are covered.
+  - The EoS blocks are T, P/e, μB, μQ and μS.
+  - `EOS_4D` interpolates with Catmull-Rom cubics on 4⁴ nodes, so each axis needs at least 4 points. Where any EoS quantity of the cubic leaves the range of its cell's 16 corners, that lookup falls back to multilinear interpolation, which keeps μ below the boson masses.
+  - `doc/hrg4d_tables.md` describes the format and validation.
+- The particle yields (`calculate_dN_analytic` in `FSSW.cpp` and `emissionfunction.cpp`) sum `iSS_data::QUANTUM_SERIES_TERMS` (20) terms of the Bose/Fermi series, as HadronResonanceGas does for the EoS tables (`kHRGSeriesTerms`). Change both together.
+  - Each term is e^{n(μ−m)/T} times a Bessel function scaled by e^x, because λⁿ overflows at low T and large μ.
+  - The sum stops once the remaining terms fall below 1e-16 of the first.
+  - It keeps one term for a fermion with |μ| > m, and when `quantum_statistics = 0`.
 
 ## Notes
 
-`doc/` holds development reports: merge history, review fixes, 4D EoS validation (including an open mismatch between the HRG4D table and the sampled gas) and the MUSIC surface column layout (`doc/surface_text_format.md`).
+`doc/` holds development reports: merge history, review fixes, 4D EoS validation (`doc/EoS4D_validation.md`, `doc/hrg4d_tables.md`) and the MUSIC surface column layout (`doc/surface_text_format.md`).
 
 ## Branches
 

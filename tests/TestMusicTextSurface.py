@@ -1,4 +1,4 @@
-"""Check MUSIC text input with a built iSS executable and no 4D tables."""
+"""Check MUSIC text input with a built iSS executable."""
 
 import re
 import subprocess
@@ -105,15 +105,19 @@ with TemporaryDirectory() as workdir:
         assert regulation_message in result.stdout
         assert "Keeping afterburner_type" not in result.stdout
 
-    # The 4D tables are UrQMD only: JAM runs EOS 20 without regulation and
-    # stops if regulation is requested.
-    result = run_surface(directory, 1, [CHARGED_CELL], eos=20, afterburner=3)
-    check_charges(result, [5000., 2000., -1000.])
-    assert regulation_message not in result.stdout
-    result = run_surface(directory, 1, [CHARGED_CELL], eos=20, afterburner=3,
-                         regulate=1)
-    assert result.returncode != 0
-    assert "has only UrQMD tables" in result.stdout + result.stderr
+    # EOS 20 regulates with the 4D table of the afterburner's list. The
+    # tables are downloaded separately; skip the lists that are missing.
+    for afterburner, name in ((0, "s95pv1"), (1, "urqmd_v3.3+"),
+                              (2, "SMASH"), (3, "JAM")):
+        table = ROOT / f"iSS_tables/EOS_tables/HRG4D-{name}.bin"
+        if not table.exists():
+            print(f"Skipping EOS 20 regulation with {table.name}: not found.")
+            continue
+        result = run_surface(directory, 1, [CHARGED_CELL], eos=20,
+                             afterburner=afterburner, regulate=1)
+        check_charges(result, [5000., 2000., -1000.])
+        assert regulation_message in result.stdout
+        assert f"HRG4D-{name}.bin" in result.stdout
 
     # The final interval of the zero-chemical-potential SMASH HRG table.
     highest_cell = CELL.copy()

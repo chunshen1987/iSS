@@ -4,82 +4,96 @@
 #define SRC_EOS_4D_H_
 
 #include <array>
-#include <cmath>
 #include <cstddef>
-#include <fstream>
 #include <string>
 #include <vector>
 
 #include "pretty_ostream.h"
 
+//! The 4D hadron resonance gas EoS (EOS_to_use = 20): T, P and
+//! (muB, muQ, muS) as functions of (e, nB, nQ, nS), interpolated from the
+//! HRG4D tables made by HadronResonanceGas (invertSystemEOS4D).
+//!
+//! A table file holds, all in float32: a 16-value header
+//!   {version = 3, m_N [GeV], Nx, number of blocks,
+//!    x0, zB0, zQ0, zS0, dx, dzB, dzQ, dzS, Nx, NzB, NzQ, NzS},
+//! then Nx 3x3 matrices G (row-major, one per x node), then the blocks,
+//! one value per grid node. The grid is uniform in x = ln(e/(GeV/fm^3))
+//! and in z_b = sum_a y_a G_ab(x), with y = m_N (nB, nQ, nS)/e and G(x)
+//! linear in x between the nodes. G maps the densities of the
+//! chemical-potential box the table was made for onto about [-1, 1]^3.
+//! zB varies fastest and x slowest. The EoS table
+//! (EOS_tables/HRG4D-<list>.bin) holds {T [GeV], P/e, muB, muQ, muS [GeV]}.
+//! The delta f tables (deltaf_tables/<folder>/HRG4D_{CE,22mom}_deltafCoeff.bin)
+//! hold 3 or 6 coefficients on the same grid.
+//!
+//! Lookups interpolate with local cubics (Catmull-Rom) on the 4^4 nodes
+//! around a point, using the cubic through the 4 nodes nearest the edge in
+//! the edge cells; each axis needs at least 4 points. Where any EoS
+//! quantity of the cubic leaves the range of the 16 corners of its cell
+//! (at kinks, mostly at the edge of the reachable region), the lookup uses
+//! linear interpolation in that cell instead, for every quantity. This keeps
+//! the chemical potentials within those of the nodes, which stay below the
+//! boson masses. Points outside the
+//! grid take the values at its edge, except that P is (P/e) times the
+//! actual e.
 class EOS_4D {
   private:
-    // variables for header infos.
-    float mubtilde0, muqtilde0, mustilde0, Ttilde0;
-    float dmubtilde, dmuqtilde, dmustilde, dTtilde;
-    int N_mub, N_muq, N_mus, N_T;
-    std::array<float, 12> grid_header_;
-    std::size_t grid_size_;
+    enum { kHeaderSize = 16 };
+    using Header = std::array<float, kHeaderSize>;
 
-    // max values for the tilde variables
-    float T_tilde_max;
-    float mub_tilde_max;
-    float muq_tilde_max;
-    float mus_tilde_max;
-    // double Ttilde, mubtilde, muqtilde, mustilde;
+    Header header_ {};
+    std::array<double, 4> origin_ {};
+    std::array<double, 4> spacing_ {};
+    std::array<int, 4> count_ {};  // (x, zB, zQ, zS)
+    double nucleon_mass_ = 0.;
+    std::vector<float> charge_map_;  // G, 9 per x node
+    std::size_t grid_size_ = 0;
 
-    // useful constants
-    // const double alphaNf = (8/45.0 + 7/60.0*3.0)*M_PI*M_PI;
-    // const double OneoveralphaNf = 1./alphaNf;
-
-    const double hbarc3 = 0.19733 * 0.19733 * 0.19733;
-
-    // 1D tables.
-    std::vector<float> pressure_vec;
-    std::vector<float> temp_vec;
-    std::vector<float> mub_vec;
-    std::vector<float> muq_vec;
-    std::vector<float> mus_vec;
-
+    std::vector<std::vector<float>> eos_;  // T, P/e, muB, muQ, muS
     std::vector<std::vector<float>> dfCoeffs_;
 
-    void read_eos_binary(const std::string &filepath, std::vector<float> &out);
-    void read_dfCoeffs_binary(const std::string &filepath, int dfType);
-    std::array<float, 12> read_header_binary(
-        std::ifstream &input, const std::string &filepath);
-    void initialize_grid(const std::string &filepath);
-    void check_payload_size(
-        std::ifstream &input, const std::string &filepath,
-        std::size_t floats_per_cell);
+    enum { kStencil = 256 };  // 4 nodes per axis
+
+    //! the interpolation stencil around a point: nodes and weights, and
+    //! the stencil entries of the 16 corners of the cell
+    struct Cell {
+        std::array<std::size_t, kStencil> index;
+        std::array<double, kStencil> weight;
+        std::array<int, 16> corner;
+    };
+
+    std::vector<std::vector<float>> read_table(
+        const std::string &filepath, std::size_t blocks, bool set_grid);
     [[noreturn]] void invalid_table(
         const std::string &filepath, const std::string &reason);
 
-    void get_eos_max_values();
+    void locate(
+        double e, double rhob, double rhoq, double rhos, Cell &cell) const;
+    static double interpolate(const std::vector<float> &data, const Cell &cell);
+    void thermal_variables(
+        const Cell &cell, double e, std::vector<float> &thermalVec) const;
+    void deltaf_coefficients(
+        const Cell &cell, std::vector<double> &deltafVec) const;
 
-    int index(int i_T, int i_mub, int i_muq, int i_mus) const;
-
-    void FourDLInterp(
-        const std::vector<float> &data, const std::array<float, 4> &TildeVar,
-        std::array<float, 5> &ResArr, bool compute_derivatives = false) const;
-    void get_tilde_variables(
-        double e, double nb, double nq, double ns,
-        std::array<float, 4> &TildeVar) const;
-
-    // Interpolates several tables at one point, sharing the cell index
-    // and the 16 weights. Each value equals FourDLInterp's ResArr[0].
-    void FourDLInterpMany(
-        const std::vector<const std::vector<float> *> &data,
-        const std::array<float, 4> &TildeVar, float *results) const;
     pretty_ostream messenger;
 
   public:
     EOS_4D();
     ~EOS_4D();
 
-    //! table_path is the iSS_tables folder. The tables are for UrQMD hadrons.
-    void initialize_eos(const std::string &table_path);
-    void initialize_dfCoeffs(const std::string &table_path, const int dfType);
+    //! reads table_path/EOS_tables/HRG4D-<list_name>.bin
+    void initialize_eos(
+        const std::string &table_path, const std::string &list_name);
+    //! reads table_path/deltaf_tables/<folder>/HRG4D_22mom_deltafCoeff.bin
+    //! (dfType 0) or HRG4D_CE_deltafCoeff.bin (dfType 1). Call
+    //! initialize_eos first: the grids must agree.
+    void initialize_dfCoeffs(
+        const std::string &table_path, const std::string &folder,
+        const int dfType);
 
+    // e in GeV/fm^3 and the densities in 1/fm^3. T and mu are returned in
+    // GeV and P in GeV/fm^3.
     double get_temperature(
         double e, double rhob, double rhoq = 0.0, double rhos = 0.0) const;
     double get_muB(
@@ -91,6 +105,7 @@ class EOS_4D {
     double get_pressure(
         double e, double rhob, double rhoq = 0.0, double rhos = 0.0) const;
 
+    //! thermalVec = {P, T, muB, muS, muQ}
     void getThermalVariables(
         const double epsilon, const double rhob, const double rhoq,
         const double rhos, std::vector<float> &thermalVec) const;

@@ -81,10 +81,7 @@ from iSS:
   T = 0.1530 it gives only e = 0.273 GeV/fm³. The downloaded table was
   most likely made from a different particle list.
 
-Still open:
-
-- The δf cases need `NEoS4D_{22mom,CE}_deltafCoeff.bin` on the same
-  grid as the HRG4D table. `initialize_dfCoeffs` reads the grid from
-  `HRG_t_b.dat`, so the coefficient files must be regenerated with any
-  new table.
-- `download_HRG4D.sh` still fetches the old table.
+Both open points (δf coefficients on the new grid, and the download
+script fetching the old table) were resolved on 2026-12-04, when the
+table format itself was replaced; see
+[hrg4d_tables.md](hrg4d_tables.md).
