@@ -39,7 +39,7 @@ parameter files (`regulateEOS = 1`). "Residual" is the mean
 | E | no δf | runs; residual 7.8e-4 |
 | F | kind 20, cell with Qn = 0.4 nB and Sn = 0 added after Bn | runs; residual 1.73e-3 |
 
-## Open issue: the HRG4D table does not match the sampled hadron gas
+## Resolved: the downloaded HRG4D table does not match the sampled hadron gas
 
 With EoS 20, the sampled hadrons do not reproduce the cell's own energy
 density and charges. EoS 14 reproduces the same cell to about 0.1%.
@@ -55,14 +55,36 @@ inside the table unchanged. So the gap comes from the table. The T and
 μ it returns for this (e, nB, nQ, nS) do not reproduce e and n when the
 UrQMD particle list (`pdg-urqmd_v3.3+.dat`) is sampled.
 
-Possible causes:
+## Resolution: regenerated table (2026-12-03)
 
-- the table was generated from a particle list different from
-  `pdg-urqmd_v3.3+.dat`;
-- the grid in the tilde variables is too coarse around this point;
-- the e, n → tilde-variable map in `EOS_4D::get_tilde_variables` does
-  not match the one used to build the table.
+A new HRG4D table was generated from `pdg-urqmd_v3.3+.dat` with
+`particleList::invertSystemEOS4D` in the HadronResonanceGas code
+(details in its `doc/2026-12-03-eos4d-inversion.md` and
+`doc/2026-12-03-iss-validation-hrg4d.md`). Grid:
+T̃ ∈ [0.06, 0.16] GeV (41 points), μ̃B ∈ [−0.6, 0.6] (61),
+μ̃Q ∈ [−0.1, 0.1] (21), μ̃S ∈ [−0.3, 0.3] (31). Cases E and F were
+rerun with this table, without δf. The iSS code was unchanged.
 
-This should be checked against how the HRG4D tables were made, and on
-a real MUSIC EoS 20 binary surface, before EoS 20 is used for
-production runs.
+| Run | T⁰⁰ sampled / surface | nB sampled / surface | nQ sampled / surface |
+|---|---|---|---|
+| case E, nQ = 0 | 0.2990 / 0.3005 (−0.48%) | 4988.5 ± 1.6 / 5000 (−0.23%) | −7.1 ± 2.2 / 0 |
+| case F, nQ = 0.4 nB | 0.2999 / 0.3005 (−0.19%) | 4996.9 ± 1.6 / 5000 (−0.06%) | 1999.7 ± 2.2 / 2000 |
+
+The remaining gap matches the table's linear-interpolation error, which
+biases e low. So the mismatch came from the downloaded table, not
+from iSS:
+
+- `get_tilde_variables` and `FourDLInterp` are consistent with a
+  correctly built table.
+- At e = 0.3 GeV/fm³ and n = 0, the downloaded table gives
+  T = 0.1530 GeV. The UrQMD list needs T = 0.1549 GeV there, and at
+  T = 0.1530 it gives only e = 0.273 GeV/fm³. The downloaded table was
+  most likely made from a different particle list.
+
+Still open:
+
+- The δf cases need `NEoS4D_{22mom,CE}_deltafCoeff.bin` on the same
+  grid as the HRG4D table. `initialize_dfCoeffs` reads the grid from
+  `HRG_t_b.dat`, so the coefficient files must be regenerated with any
+  new table.
+- `download_HRG4D.sh` still fetches the old table.
