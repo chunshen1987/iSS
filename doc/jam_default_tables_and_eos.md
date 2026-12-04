@@ -7,12 +7,36 @@ signed IDs. The resonance table resolves to 333 signed IDs after iSS creates
 antibaryon entries. Masses and widths are in GeV.
 [JAM table generation and conventions](jam_particle_tables.md)
 
-iSS sets `regulateEOS=0` for JAM before the HRG lookup because JAM HRG tables
-are unavailable. The sampler uses the hydrodynamic surface's temperature and
-chemical potentials in GeV and pressure in GeV/fm³. For MUSIC EOS 9 and 91,
-the hadron-gas mismatch warning still identifies the EOS and the selected
-afterburner. JAM takes precedence over the regulation normally enabled by
-those mismatches.
+**Update (2026-12-03):** JAM now has HRG tables:
+`HRGEOS_PST-JAM.dat`, `HRGNEOS_B-JAM.dat` and `HRGNEOS_BQS-JAM.dat` in
+`iSS_tables/EOS_tables/`. They were generated with the HadronResonanceGas code
+from the JAM list filtered to the 326 sampled species (no leptons, and no
+K_L or K_S, which duplicate K0 and anti-K0). JAM is now treated like the
+other afterburners:
+
+- For MUSIC EOS 9 and 91, the mismatch warning enables `regulateEOS = 1`.
+- For EOS 12 and 14, the supplied regulation setting is honored and the
+  lookup uses the JAM table.
+- EOS 20 has only UrQMD tables, so `regulateEOS = 1` with JAM stops with
+  an error, as it does for SMASH.
+
+Checked with the one-cell fixture `tests/testViscousOneFluidCell3.dat`
+(`afterburner_type=3`, `regulateEOS=1`, no δf, iSS built without the JAM
+backend):
+
+| EOS | T⁰⁰ sampled / surface (GeV/fm³) | nB sampled / surface |
+|---|---|---|
+| 14 | 0.30084 / 0.30050 | 5011.5 / 5000 |
+| 9 | 0.30053 / 0.30050 | (μ = 0 table, no nB) |
+
+`TestMusicTextSurface.py` and `TestMusicBinarySurface.py` pass with the new
+JAM cases. `TestJAMTransport.py` was updated for the new messages but not
+run, because it needs the JAM2 backend.
+
+The rest of this note describes the earlier behaviour, in which iSS set
+`regulateEOS=0` for JAM because no JAM tables existed. In that mode the
+sampler used the hydrodynamic surface's temperature and chemical
+potentials.
 
 The WSU shear and bulk corrections in mode 4 for MUSIC EOS 20 require
 per-cell 4D HRG coefficients. With JAM, use `bulk_deltaf_kind=1` for a

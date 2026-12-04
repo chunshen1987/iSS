@@ -37,11 +37,10 @@ def run(work, mode, *options, supported="3 of 4"):
     assert f"JAM supports {supported} selected species" in log
     assert "total number of particle species: 333" in log
     assert (
-        "EOS_to_use = 91 uses the SMASH hadron gas. Keeping afterburner_type = 3."
-        in log
+        "EOS_to_use = 91 uses the SMASH hadron gas. Keeping afterburner_type"
+        " = 3 and enabling regulateEOS = 1." in log
     )
-    assert "JAM HRG EOS tables are unavailable. Using regulateEOS = 0." in log
-    assert "Read in pure HRG EoS table" not in log
+    assert "Read in pure HRG EoS table" in log
     assert not list(work.glob("fort.*")) and not (work / "OSCAR.DAT").exists()
     assert not list(work.glob("samples_*.dat"))
 
@@ -79,7 +78,7 @@ with TemporaryDirectory() as dirname:
     )
     tables = work / "iSS_tables"
     tables.mkdir()
-    for name in ("bin_tables", "pdg-JAM.dat", "z_exp_m_z.dat"):
+    for name in ("bin_tables", "EOS_tables", "pdg-JAM.dat", "z_exp_m_z.dat"):
         (tables / name).symlink_to(ROOT / "iSS_tables" / name)
     chosen = tables / "chosen_particles_JAM.dat"
     chosen.write_text((ROOT / "iSS_tables" / chosen.name).read_text())

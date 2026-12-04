@@ -140,26 +140,14 @@ read_FOdata::read_FOdata(
     } else {
         afterburner_type_ = AfterburnerType::PDG_Decay;
     }
-    const bool using_jam = afterburner_type_ == AfterburnerType::JAM;
     if ((iEOS_MUSIC_ == 9 && afterburner_type_ != AfterburnerType::UrQMD)
         || (iEOS_MUSIC_ == 91 && afterburner_type_ != AfterburnerType::SMASH)) {
         messager << "EOS_to_use = " << iEOS_MUSIC_ << " uses the "
                  << (iEOS_MUSIC_ == 9 ? "UrQMD" : "SMASH")
-                 << " hadron gas. Keeping afterburner_type = " << afterburner_id;
-        if (using_jam) {
-            messager << ".";
-        } else {
-            messager << " and enabling regulateEOS = 1.";
-            paraRdr->setVal("regulateEOS", 1);
-        }
+                 << " hadron gas. Keeping afterburner_type = " << afterburner_id
+                 << " and enabling regulateEOS = 1.";
+        paraRdr->setVal("regulateEOS", 1);
         messager.flush("warning");
-    }
-    if (using_jam) {
-        if (paraRdr->getVal("regulateEOS", 0) != 0) {
-            messager.warning(
-                "JAM HRG EOS tables are unavailable. Using regulateEOS = 0.");
-        }
-        paraRdr->setVal("regulateEOS", 0);
     }
 
     // only these EoS have a matching HRG table to regulate T and mu with:
@@ -1153,6 +1141,8 @@ void read_FOdata::read_in_HRG_EOS() {
         eos_filename += "SMASH.dat";
     } else if (afterburner_type_ == AfterburnerType::UrQMD) {
         eos_filename += "urqmd_v3.3+.dat";
+    } else if (afterburner_type_ == AfterburnerType::JAM) {
+        eos_filename += "JAM.dat";
     } else {
         eos_filename += "s95pv1.dat";
     }
@@ -1237,6 +1227,8 @@ void read_FOdata::read_in_HRG_EOS_binary() {
         eos_filename += "SMASH.bin";
     } else if (afterburner_type_ == AfterburnerType::UrQMD) {
         eos_filename += "urqmd_v3.3+.bin";
+    } else if (afterburner_type_ == AfterburnerType::JAM) {
+        eos_filename += "JAM.bin";
     } else {
         eos_filename += "s95pv1.bin";
     }

@@ -171,8 +171,9 @@ SMASH's. Keep the JAM2 dependency data available after installation or set
 [JAM2 source and dependency instructions](https://github.com/ynara305/jam2.0)
 
 Enable one in-memory backend per run. Selecting `afterburner_type=3`
-uses `chosen_particles_JAM.dat` and `pdg-JAM.dat` and sets
-`regulateEOS=0` because JAM HRG tables are unavailable. In-memory JAM
+uses `chosen_particles_JAM.dat` and `pdg-JAM.dat`. With `regulateEOS=1`,
+T and μ are taken from the JAM HRG tables
+(`iSS_tables/EOS_tables/*-JAM.dat`). In-memory JAM
 checks the selected IDs against its particle registry. It accepts
 `MC_sampling=1` through `4` and the optional mode `5`.
 The binary and gzip files contain the final particle momenta and last

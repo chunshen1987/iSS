@@ -25,7 +25,7 @@ adaptation. [JAM2 revision](https://github.com/ynara305/jam2.0/tree/a8399018b802
   upstream cascade example's stable-particle choices and final decays.
   Sampler-side resonance decays are left to JAM when the in-memory option
   is enabled. Selecting `afterburner_type=3` uses the JAM sampling and
-  resonance tables and sets `regulateEOS=0`. The wrapper checks JAM's
+  resonance tables, and the JAM HRG tables for EOS regulation. The wrapper checks JAM's
   PDG table and collision registry before sampling and reports the
   number of supported chosen species. It uses the input masses without
   resampling them. [JAM2 particle tables](jam_particle_tables.md)

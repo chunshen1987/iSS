@@ -24,8 +24,8 @@ the positive-weight enabled channels of the finite-width resonances,
 uses their native daughter PDG IDs, and normalizes each mother's
 branching fractions to unity. JAM2's energy-dependent widths,
 kinematic mass limits, and PYTHIA decay matrix elements require the
-transport backend. Selecting `afterburner_type=3` loads both JAM tables
-and disables EOS regulation because JAM HRG tables are unavailable.
+transport backend. Selecting `afterburner_type=3` loads both JAM tables.
+EOS regulation uses the JAM HRG tables in `iSS_tables/EOS_tables/`.
 
 ## Verification
 

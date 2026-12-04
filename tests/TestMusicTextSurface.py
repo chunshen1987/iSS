@@ -77,14 +77,15 @@ with TemporaryDirectory() as workdir:
 
     regulation_message = "Regulate local temperature with pure HRG EoS."
     particle_counts = {}
-    for afterburner, eos in ((0, 14), (1, 9), (2, 91)):
+    for afterburner, eos in ((0, 14), (1, 9), (2, 91), (3, 14)):
         result = run_surface(directory, 1, [CELL], eos=eos, afterburner=afterburner)
         check_charges(result, [5000., 0., 0.])
         assert regulation_message not in result.stdout
         assert "Keeping afterburner_type" not in result.stdout
         particle_counts[afterburner] = particle_count(result.stdout)
 
-    for eos, afterburners in ((9, (0, 2)), (91, (0, 1))):
+    assert particle_counts[3] == 333
+    for eos, afterburners in ((9, (0, 2, 3)), (91, (0, 1, 3))):
         for afterburner in afterburners:
             result = run_surface(directory, 1, [CELL], eos=eos,
                                  afterburner=afterburner)
@@ -96,27 +97,23 @@ with TemporaryDirectory() as workdir:
             assert regulation_message in result.stdout
             assert particle_count(result.stdout) == particle_counts[afterburner]
 
-    for afterburner, eos in ((1, 9), (2, 91)):
+    # EOS 14 regulates with the HRGNEOS_BQS table of the afterburner's list
+    for afterburner, eos in ((1, 9), (2, 91), (1, 14), (2, 14), (3, 14)):
         result = run_surface(directory, 1, [CELL], eos=eos,
                              afterburner=afterburner, regulate=1)
         check_charges(result, [5000., 0., 0.])
         assert regulation_message in result.stdout
         assert "Keeping afterburner_type" not in result.stdout
 
-    for eos in (9, 14, 20, 91):
-        cell = CHARGED_CELL if eos == 20 else CELL
-        charges = [5000., 2000., -1000.] if eos == 20 else [5000., 0., 0.]
-        for regulate in (0, 1):
-            result = run_surface(directory, 1, [cell], eos=eos,
-                                 afterburner=3, regulate=regulate)
-            check_charges(result, charges)
-            assert particle_count(result.stdout) == 333
-            assert regulation_message not in result.stdout
-            assert "enabling regulateEOS = 1" not in result.stdout
-            assert ("Keeping afterburner_type = 3." in result.stdout) == (
-                eos in (9, 91)
-            )
-            assert ("Using regulateEOS = 0." in result.stdout) == bool(regulate)
+    # The 4D tables are UrQMD only: JAM runs EOS 20 without regulation and
+    # stops if regulation is requested.
+    result = run_surface(directory, 1, [CHARGED_CELL], eos=20, afterburner=3)
+    check_charges(result, [5000., 2000., -1000.])
+    assert regulation_message not in result.stdout
+    result = run_surface(directory, 1, [CHARGED_CELL], eos=20, afterburner=3,
+                         regulate=1)
+    assert result.returncode != 0
+    assert "has only UrQMD tables" in result.stdout + result.stderr
 
     # The final interval of the zero-chemical-potential SMASH HRG table.
     highest_cell = CELL.copy()
