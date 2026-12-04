@@ -29,6 +29,30 @@ backend):
 | 14 | 0.30084 / 0.30050 | 5011.5 / 5000 |
 | 9 | 0.30053 / 0.30050 | (μ = 0 table, no nB) |
 
+**δf coefficients (2026-12-03):** `iSS_tables/deltaf_tables/jam/` holds
+`NEoSBQS_22mom_deltafCoeff.dat` and `NEoSBQS_CE_deltafCoeff.dat` for the JAM
+list. They are computed with HadronResonanceGas (`writeDeltafCoefficients2D`)
+at the (T, μ) of `HRGNEOS_BQS-JAM.dat`. With `afterburner_type=3` and
+`bulk_deltaf_kind` 20 or 21, iSS now reads them (before, it used the UrQMD
+files). The UrQMD and SMASH files were regenerated the same way:
+
+- Below e = 1.4 GeV/fm³ they agree with the old ones to 5 × 10⁻⁵ for UrQMD.
+  For SMASH they agree to about 4 × 10⁻³, because the particle list changed.
+- Above that, the old files came from EoS tables clamped at T = 0.19 GeV.
+
+One-cell fixture `tests/testViscousOneFluidCell3.dat` with EOS 14,
+`regulateEOS=1` and bulk δf (Π ≠ 0):
+
+| afterburner | Txx sampled / surface, 22-mom | Txx, CE | nB, 22-mom / CE |
+|---|---|---|---|
+| UrQMD (1) | 0.04171 / 0.04169 | 0.04173 | 5011 / 5198 |
+| SMASH (2) | 0.04111 / 0.04106 | 0.04112 | 5007 / 5188 |
+| JAM (3) | 0.04166 / 0.04161 | 0.04169 | 5009 / 5198 |
+
+The CE bulk correction does not preserve n, so nB is about 4% high with
+CE. The old tables gave the same result. EOS 20 still has only UrQMD 4D
+tables.
+
 `TestMusicTextSurface.py` and `TestMusicBinarySurface.py` pass with the new
 JAM cases. `TestJAMTransport.py` was updated for the new messages but not
 run, because it needs the JAM2 backend.

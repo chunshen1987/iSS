@@ -214,6 +214,7 @@ class FSSW {
         std::vector<double> &visCoefficients);
 
     void load_bulk_deltaf_14mom_table(string filepath);
+    std::string NEoSBQSDeltafFolder() const;
     void load_CE_deltaf_NEOSBQS_table(string filepath);
     void load_22mom_deltaf_NEOSBQS_table(string filepath);
     void load_deltaf_qmu_coeff_table(std::string filename);

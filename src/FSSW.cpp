@@ -1521,11 +1521,19 @@ void FSSW::load_bulk_deltaf_14mom_table(string filepath) {
     c2_table.close();
 }
 
-void FSSW::load_CE_deltaf_NEOSBQS_table(string filepath) {
-    std::string folder_name = "/urqmd";
+//! The NEoS-BQS delta f coefficient tables are made with the hadron list
+//! of the afterburner; PDG decays use the UrQMD tables.
+std::string FSSW::NEoSBQSDeltafFolder() const {
     if (afterburner_type_ == AfterburnerType::SMASH) {
-        folder_name = "/smash";
+        return "/smash";
+    } else if (afterburner_type_ == AfterburnerType::JAM) {
+        return "/jam";
     }
+    return "/urqmd";
+}
+
+void FSSW::load_CE_deltaf_NEOSBQS_table(string filepath) {
+    const std::string folder_name = NEoSBQSDeltafFolder();
     std::stringstream filename;
     filename << filepath << folder_name << "/NEoSBQS_CE_deltafCoeff.dat";
     ifstream NEoS_table(filename.str().c_str());
@@ -1560,10 +1568,7 @@ void FSSW::load_CE_deltaf_NEOSBQS_table(string filepath) {
 }
 
 void FSSW::load_22mom_deltaf_NEOSBQS_table(string filepath) {
-    std::string folder_name = "/urqmd";
-    if (afterburner_type_ == AfterburnerType::SMASH) {
-        folder_name = "/smash";
-    }
+    const std::string folder_name = NEoSBQSDeltafFolder();
     std::stringstream filename;
     filename << filepath << folder_name << "/NEoSBQS_22mom_deltafCoeff.dat";
     ifstream NEoS_table(filename.str().c_str());
